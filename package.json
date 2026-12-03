@@ -21,6 +21,7 @@
     "cert:dev": "powershell -ExecutionPolicy Bypass -File scripts/make-dev-cert.ps1",
     "build:msix:sideload": "npm run build:obf && electron-builder --win appx --config electron-builder.sideload.js --publish never",
     "sign:release": "powershell -ExecutionPolicy Bypass -File scripts/sign-release.ps1",
+    "release": "node scripts/release.js",
     "preview": "vite preview"
   },
   "dependencies": {

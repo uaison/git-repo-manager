@@ -4,8 +4,8 @@
       <div class="logo">
         <img src="../assets/logo.png" alt="logo" class="logo-img" />
       </div>
-      <h1>Git Repo Manager</h1>
-      <p class="subtitle">选择一种登录方式开始使用</p>
+      <h1>{{ t('common.appName') }}</h1>
+      <p class="subtitle">{{ t('login.subtitle') }}</p>
 
       <!-- 登录失效提示 -->
       <div v-if="notice" class="auth-notice">
@@ -16,87 +16,83 @@
       <!-- 登录方式 Tab 切换 -->
       <div class="auth-tabs">
         <button
-          v-for="t in tabs"
-          :key="t.key"
-          :class="['tab', activeTab === t.key ? 'active' : '']"
-          @click="activeTab = t.key"
+          v-for="tab in tabs"
+          :key="tab.key"
+          :class="['tab', activeTab === tab.key ? 'active' : '']"
+          @click="activeTab = tab.key"
         >
-          <span class="tab-icon">{{ t.icon }}</span>
-          {{ t.label }}
+          <span class="tab-icon">{{ tab.icon }}</span>
+          {{ tab.label }}
         </button>
-        <button class="gear" title="OAuth 设置" @click="showSettings = true">⚙️</button>
+        <button class="gear" :title="t('login.oauthSettings')" @click="showSettings = true">⚙️</button>
       </div>
 
       <div class="guide-row">
-        <a class="link" @click.prevent="openHelpDoc('auth')">📖 三种登录方式的 Key / Client ID 获取指南</a>
+        <a class="link" @click.prevent="openHelpDoc('auth')">{{ t('login.guideLink') }}</a>
       </div>
 
       <!-- PAT Token 登录 -->
       <div v-if="activeTab === 'pat'" class="form">
-        <label>Personal Access Token</label>
+        <label>{{ t('login.token') }}</label>
         <input
           v-model="token"
           type="password"
-          placeholder="ghp_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          :placeholder="t('login.tokenPlaceholder')"
           spellcheck="false"
         />
         <div class="tip-row">
           <a @click.prevent="openExternal('https://github.com/settings/tokens?type=beta')" class="link">
-            ➜ 生成 Fine-grained Token（推荐）
+            {{ t('login.generateFineGrained') }}
           </a>
           <a @click.prevent="openExternal('https://github.com/settings/tokens/new')" class="link muted">
-            Classic Token
+            {{ t('login.classicToken') }}
           </a>
         </div>
 
         <button class="btn-primary" :disabled="!token.trim() || loading" @click="loginWithToken">
-          <span v-if="loading">验证中...</span>
-          <span v-else>🚀 登录并验证</span>
+          <span v-if="loading">{{ t('login.verifying') }}</span>
+          <span v-else>{{ t('login.loginAndVerify') }}</span>
         </button>
       </div>
 
       <!-- OAuth Device Flow -->
       <div v-if="activeTab === 'device'" class="form">
         <div v-if="!deviceStarted" class="step-ready">
-          <p class="step-desc">
-            这是 GitHub CLI 同款的登录方式：<br>
-            应用生成一个设备码 → 你在浏览器输入授权 → 自动拿到 Token。<br>
-            <strong>需要先配置 OAuth Client ID（点右上角 ⚙️）</strong>
-          </p>
+          <p class="step-desc" v-html="deviceDescHtml"></p>
 
           <div v-if="!oauthClientId" class="warn-box">
-            ⚠️ 尚未配置 OAuth Client ID，请先点右上角 ⚙️ 注册一个 GitHub OAuth App
+            {{ t('login.noOauthClientId') }}
           </div>
 
           <button class="btn-primary" :disabled="!oauthClientId || deviceLoading" @click="startDeviceFlow">
-            <span v-if="deviceLoading">请求设备码...</span>
-            <span v-else>📱 开始设备登录</span>
+            <span v-if="deviceLoading">{{ t('login.requestDeviceCode') }}</span>
+            <span v-else>{{ t('login.startDeviceLogin') }}</span>
           </button>
         </div>
 
         <div v-else class="step-device">
           <div class="device-code-box">
-            <p class="label">请在浏览器访问：</p>
+            <p class="label">{{ t('login.visitBrowser') }}</p>
             <button class="btn-uri" @click="openExternal(deviceVerUri)">
               {{ deviceVerUri }}
               <span class="copy">↗</span>
             </button>
 
-            <p class="label" style="margin-top:16px">然后输入这个代码：</p>
+            <p class="label" style="margin-top:16px">{{ t('login.thenEnterCode') }}</p>
             <div class="code-display" @click="copyCode">
               <span class="code-text">{{ deviceUserCode }}</span>
-              <span class="code-copy">点击复制</span>
+              <span class="code-copy">{{ t('login.clickCopy') }}</span>
             </div>
           </div>
 
           <div class="polling-status">
             <div class="spinner"></div>
             <span>{{ pollStatus }}</span>
-            <span class="countdown" v-if="deviceExpiresAt">剩余 {{ deviceCountdown }}秒</span>
+            <span class="countdown" v-if="deviceExpiresAt">{{ t('login.remainingSeconds', { count: deviceCountdown }) }}</span>
           </div>
 
           <div class="btns-row">
-            <button class="btn-secondary" @click="cancelDeviceFlow">取消</button>
+            <button class="btn-secondary" @click="cancelDeviceFlow">{{ t('common.cancel') }}</button>
           </div>
         </div>
       </div>
@@ -104,32 +100,27 @@
       <!-- Web OAuth（localhost 回跳） -->
       <div v-if="activeTab === 'web'" class="form">
         <div v-if="!webStarted" class="step-ready">
-          <p class="step-desc">
-            标准 OAuth 网页授权：浏览器登录授权后，<br>
-            通过本地临时 HTTP 服务器自动接收回调。<br>
-            <strong>同样需要 OAuth Client ID</strong>
-          </p>
+          <p class="step-desc" v-html="webDescHtml"></p>
 
           <div v-if="!oauthClientId" class="warn-box">
-            ⚠️ 未配置 OAuth Client ID
+            {{ t('login.noWebOauthClientId') }}
           </div>
 
           <button class="btn-primary" :disabled="!oauthClientId" @click="startWebOAuth">
-            🌐 打开浏览器授权
+            {{ t('login.openBrowserAuth') }}
           </button>
         </div>
 
         <div v-else class="step-web">
           <p class="step-desc">
-            浏览器应该已经弹出，请在浏览器中完成授权。<br>
-            本地回调服务器正在等待：<code>{{ localCallbackUrl }}</code>
+            <span style="white-space: pre-line">{{ t('login.browserShouldOpen') }}</span><code>{{ localCallbackUrl }}</code>
           </p>
           <div class="polling-status">
             <div class="spinner"></div>
             <span>{{ webStatus }}</span>
           </div>
           <div class="btns-row">
-            <button class="btn-secondary" @click="cancelWebOAuth">取消</button>
+            <button class="btn-secondary" @click="cancelWebOAuth">{{ t('common.cancel') }}</button>
           </div>
         </div>
       </div>
@@ -141,27 +132,22 @@
     <!-- 设置弹窗 -->
     <div v-if="showSettings" class="modal-mask" @click.self="showSettings = false">
       <div class="modal">
-        <h3>⚙️ OAuth 设置</h3>
+        <h3>{{ t('login.oauthModalTitle') }}</h3>
         <p class="modal-desc">
-          Device Flow 和 Web OAuth 都需要 GitHub OAuth App 的 Client ID。<br>
+          {{ oauthModalLines[0] }}<br>
           <a @click.prevent="openExternal('https://github.com/settings/developers')" class="link">
-            → 到 GitHub Developers 页面注册一个
+            {{ oauthModalLines[1] || '' }}
           </a>
         </p>
 
-        <label>OAuth App Client ID</label>
+        <label>{{ t('login.oauthClientId') }}</label>
         <input v-model="oauthClientId" placeholder="Iv1.xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" spellcheck="false" />
 
-        <p class="modal-tip">
-          注册 OAuth App 时：<br>
-          • Application name: 随便写，如 Git Repo Manager<br>
-          • Homepage URL: <code>https://github.com</code><br>
-          • Authorization callback URL: <code>http://127.0.0.1:8765/callback</code>
-        </p>
+        <p class="modal-tip" style="white-space: pre-line">{{ t('login.registerTip') }}</p>
 
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showSettings = false">关闭</button>
-          <button class="btn-primary" @click="saveOAuthSettings">保存</button>
+          <button class="btn-secondary" @click="showSettings = false">{{ t('common.close') }}</button>
+          <button class="btn-primary" @click="saveOAuthSettings">{{ t('common.save') }}</button>
         </div>
       </div>
     </div>
@@ -169,19 +155,51 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed, provide, inject, watch } from 'vue'
 import { setToken, getAuthUser } from '../api/github.js'
+import i18n from '../i18n/index.js'
+
+const t = (key, params) => {
+  // 访问 locale 触发 Vue 依赖收集，保证语言切换时模板重渲染
+  void locale.value
+  return i18n.t(key, params)
+}
+const locale = ref(i18n.currentLocale)
+i18n.onLocaleChange((lang) => { locale.value = lang })
 
 const props = defineProps({
   notice: { type: String, default: '' }
 })
 const emit = defineEmits(['success'])
 
-const tabs = [
-  { key: 'pat', label: 'Token 粘贴', icon: '🔑' },
-  { key: 'device', label: '设备码登录', icon: '📱' },
-  { key: 'web', label: '浏览器授权', icon: '🌐' }
-]
+const tabs = computed(() => [
+  { key: 'pat', label: t('login.tabToken'), icon: '🔑' },
+  { key: 'device', label: t('login.tabDevice'), icon: '📱' },
+  { key: 'web', label: t('login.tabWeb'), icon: '🌐' }
+])
+
+// 带 <strong> 强调最后一行：deviceDesc / webDesc 翻译包用 \n 分行，最后一行需加粗
+const deviceDescHtml = computed(() => {
+  void locale.value
+  const parts = i18n.t('login.deviceDesc').split('\n')
+  if (parts.length === 1) return parts[0]
+  const last = parts.pop()
+  return [...parts, `<strong>${last}</strong>`].join('<br>')
+})
+
+const webDescHtml = computed(() => {
+  void locale.value
+  const parts = i18n.t('login.webDesc').split('\n')
+  if (parts.length === 1) return parts[0]
+  const last = parts.pop()
+  return [...parts, `<strong>${last}</strong>`].join('<br>')
+})
+
+// oauthModalDesc 拆成两部分：正文 + 链接文字（保留原 <a> 结构和 openExternal 行为）
+const oauthModalLines = computed(() => {
+  void locale.value
+  return i18n.t('login.oauthModalDesc').split('\n')
+})
 
 const activeTab = ref('pat')
 const error = ref('')
@@ -202,8 +220,8 @@ async function loginWithToken () {
     emit('success', user)
   } catch (e) {
     error.value = e.isAuthError
-      ? 'Token 无效或已过期，请检查后重试'
-      : (e.message || 'Token 无效或网络错误')
+      ? t('login.tokenInvalid')
+      : (e.message || t('login.tokenInvalidOrNetwork'))
   } finally { loading.value = false }
 }
 
@@ -218,7 +236,7 @@ onMounted(async () => {
 
 async function saveOAuthSettings () {
   await window.electronAPI.setConfig('oauthClientId', oauthClientId.value.trim())
-  successMsg.value = '✅ 已保存 OAuth Client ID'
+  successMsg.value = t('login.saved')
   setTimeout(() => { successMsg.value = '' }, 2500)
   showSettings.value = false
 }
@@ -234,14 +252,14 @@ const deviceExpiresIn = ref(900)
 const deviceInterval = ref(5)
 const deviceExpiresAt = ref(0)
 const pollTimer = ref(null)
-const pollStatus = ref('等待浏览器授权...')
+const pollStatus = ref(t('login.waitingBrowserAuth'))
 const deviceCountdown = ref(0)
 let countdownTimer = null
 
 const deviceScope = 'repo' // 读写仓库权限
 
 async function startDeviceFlow () {
-  if (!oauthClientId.value) { error.value = '请先配置 OAuth Client ID'; return }
+  if (!oauthClientId.value) { error.value = t('login.pleaseConfigOAuth'); return }
   deviceLoading.value = true; error.value = ''
   try {
     const resp = await window.electronAPI.httpsRequest({
@@ -261,18 +279,18 @@ async function startDeviceFlow () {
     deviceExpiresAt.value = Date.now() + deviceExpiresIn.value * 1000
 
     deviceStarted.value = true
-    pollStatus.value = '等待浏览器授权...'
+    pollStatus.value = t('login.waitingBrowserAuth')
     startCountdown()
     startPolling()
   } catch (e) {
-    error.value = 'Device Flow 启动失败: ' + (e.message || JSON.stringify(e))
+    error.value = t('login.deviceFlowFailed', { msg: e.message || JSON.stringify(e) })
   } finally { deviceLoading.value = false }
 }
 
 function copyCode () {
   navigator.clipboard?.writeText(deviceUserCode.value)
-  pollStatus.value = '代码已复制到剪贴板！'
-  setTimeout(() => { pollStatus.value = '等待浏览器授权...' }, 1500)
+  pollStatus.value = t('login.codeCopied')
+  setTimeout(() => { pollStatus.value = t('login.waitingBrowserAuth') }, 1500)
 }
 
 function startCountdown () {
@@ -280,7 +298,7 @@ function startCountdown () {
   countdownTimer = setInterval(() => {
     const left = Math.max(0, Math.floor((deviceExpiresAt.value - Date.now()) / 1000))
     deviceCountdown.value = left
-    if (left === 0) { cancelDeviceFlow(); error.value = '设备码已过期，请重新发起' }
+    if (left === 0) { cancelDeviceFlow(); error.value = t('login.deviceCodeExpired') }
   }, 1000)
 }
 
@@ -303,7 +321,7 @@ function startPolling () {
         // 成功！
         clearTimeout(pollTimer.value)
         if (countdownTimer) clearInterval(countdownTimer)
-        pollStatus.value = '✅ 授权成功！正在登录...'
+        pollStatus.value = t('login.authorizing')
         setToken(d.access_token)
         const user = await getAuthUser()
         await window.electronAPI.setConfig('token', d.access_token)
@@ -312,21 +330,21 @@ function startPolling () {
         return
       }
       if (d.error === 'authorization_pending') {
-        pollStatus.value = '等待浏览器授权...'
+        pollStatus.value = t('login.waitingBrowserAuth')
       } else if (d.error === 'slow_down') {
-        pollStatus.value = '请求过快，稍等...'
+        pollStatus.value = t('login.slowDown')
         pollTimer.value = setTimeout(poll, interval + 5000)
         return
       } else if (d.error === 'access_denied') {
         cancelDeviceFlow()
-        error.value = '你取消了授权'
+        error.value = t('login.authDenied')
         return
       } else if (d.error === 'expired_token') {
         cancelDeviceFlow()
-        error.value = '设备码已过期'
+        error.value = t('login.deviceCodeExpiredSimple')
         return
       } else {
-        pollStatus.value = '未知状态: ' + d.error
+        pollStatus.value = t('login.unknownStatus', { err: d.error })
       }
       pollTimer.value = setTimeout(poll, interval)
     } catch (e) {
@@ -347,23 +365,23 @@ const webStatus = ref('')
 const localCallbackUrl = ref('http://127.0.0.1:8765/callback')
 
 async function startWebOAuth () {
-  if (!oauthClientId.value) { error.value = '请先配置 OAuth Client ID'; return }
+  if (!oauthClientId.value) { error.value = t('login.pleaseConfigOAuth'); return }
   error.value = ''
 
   // 先启动本地回调服务器
   try {
     const { success, url } = await window.electronAPI.oauthStartCallback()
-    if (!success) { error.value = '回调服务器启动失败'; return }
+    if (!success) { error.value = t('login.callbackServerFailed'); return }
     localCallbackUrl.value = url
   } catch (e) {
-    error.value = '端口 8765 可能被占用: ' + (e.message || e.data?.message || '')
+    error.value = t('login.portOccupied', { msg: e.message || e.data?.message || '' })
     return
   }
 
   const authorizeUrl = `https://github.com/login/oauth/authorize?client_id=${oauthClientId.value}&redirect_uri=${encodeURIComponent(localCallbackUrl.value)}&scope=${encodeURIComponent(deviceScope)}&response_type=code`
 
   webStarted.value = true
-  webStatus.value = '等待浏览器回调 (port 8765)...'
+  webStatus.value = t('login.waitingCallback')
   openExternal(authorizeUrl)
 
   // 轮询主进程 config 中是否收到了 code
@@ -395,7 +413,7 @@ function pollWebCallback () {
           await window.electronAPI.setConfig('username', user.login)
           emit('success', user)
         } else {
-          error.value = '换 token 失败: ' + JSON.stringify(resp.data)
+          error.value = t('login.exchangeTokenFailed', { data: JSON.stringify(resp.data) })
         }
       }
     } catch (e) { /* ignore */ }

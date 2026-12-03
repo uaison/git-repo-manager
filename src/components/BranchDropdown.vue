@@ -2,7 +2,7 @@
   <div ref="rootEl" class="branch-dd" :class="'dd-' + variant">
     <button type="button" class="dd-btn" :disabled="disabled" :title="modelValue" @click.stop="toggle">
       <span class="dd-ico">🌿</span>
-      <span class="dd-cur">{{ modelValue || '选择分支' }}</span>
+      <span class="dd-cur">{{ modelValue || t('repoDetail.selectBranch') }}</span>
       <span class="dd-caret">▾</span>
     </button>
     <div v-if="open" class="dd-menu" @click.stop>
@@ -16,16 +16,20 @@
       >
         <span class="dd-check">{{ b.name === modelValue ? '✓' : '' }}</span>
         <span class="dd-name">{{ b.name }}</span>
-        <span v-if="b.current" class="dd-tag">当前</span>
-        <span v-else-if="b.upstream" class="dd-up" title="已跟踪远程分支">⇄</span>
+        <span v-if="b.current" class="dd-tag">{{ t('repoDetail.currentBranch') }}</span>
+        <span v-else-if="b.upstream" class="dd-up" :title="t('repoDetail.trackedRemote')">⇄</span>
       </button>
-      <div v-if="!branches.length" class="dd-empty">暂无分支</div>
+      <div v-if="!branches.length" class="dd-empty">{{ t('repoDetail.noBranches') }}</div>
     </div>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
+import i18n from '../i18n/index.js'
+const t = (key, params) => i18n.t(key, params)
+const locale = ref(i18n.currentLocale)
+i18n.onLocaleChange((lang) => { locale.value = lang })
 
 const props = defineProps({
   modelValue: { type: String, default: '' },

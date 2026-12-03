@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>User Guide · Git Repo Manager</title>
+<style>
+  :root {
+    --bg: #ffffff; --bg-soft: #f6f8fa; --border: #d0d7de;
+    --text: #1f2328; --text-secondary: #59636e; --text-muted: #818b98;
+    --accent: #0969da; --accent-soft: #ddf4ff;
+    --code-bg: #f6f8fa; --warn-bg: #fff8c5; --warn-border: #d4a72c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --bg-soft: #161b22; --border: #30363d;
+      --text: #e6edf3; --text-secondary: #9198a1; --text-muted: #6e7681;
+      --accent: #4493f8; --accent-soft: #0c2d6b;
+      --code-bg: #161b22; --warn-bg: #3a2f00; --warn-border: #9e6a03;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 32px 24px 64px;
+    background: var(--bg); color: var(--text);
+    font: 14px/1.75 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 {
+    font-size: 19px; margin: 40px 0 12px; padding-top: 18px;
+    border-top: 1px solid var(--border);
+  }
+  h3 { font-size: 15px; margin: 22px 0 8px; }
+  p, li { color: var(--text-secondary); }
+  .tagline { color: var(--text-muted); margin: 0 0 24px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    background: var(--code-bg); border: 1px solid var(--border); border-radius: 4px;
+    padding: 1px 5px; font-size: 12.5px; font-family: Consolas, Monaco, monospace;
+  }
+  pre {
+    background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px;
+    padding: 12px 14px; overflow: auto; font-size: 12.5px; line-height: 1.6;
+  }
+  pre code { border: none; background: none; padding: 0; }
+  ol, ul { padding-left: 22px; }
+  li { margin: 4px 0; }
+  .toc {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 8px; margin: 20px 0 8px;
+  }
+  .toc a {
+    display: block; padding: 10px 12px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--bg-soft); color: var(--text);
+    font-size: 13px;
+  }
+  .toc a:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13px; }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+  th { background: var(--bg-soft); color: var(--text); font-weight: 600; }
+  td { color: var(--text-secondary); }
+  .note, .warn {
+    border-radius: 8px; padding: 12px 14px; margin: 12px 0; font-size: 13px;
+  }
+  .note { background: var(--accent-soft); border: 1px solid var(--border); }
+  .warn { background: var(--warn-bg); border: 1px solid var(--warn-border); }
+  .note b, .warn b { color: var(--text); }
+  .meta { font-size: 12.5px; color: var(--text-muted); margin: -6px 0 12px; }
+  .about-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 14px; }
+  .about-card { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; background: var(--bg-soft); }
+  .about-card h4 { margin: 0 0 6px; font-size: 13px; color: var(--text); }
+  .about-card p { margin: 0; font-size: 12.5px; }
+  details.lic {
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--bg-soft); padding: 0 14px; margin: 12px 0;
+  }
+  details.lic summary {
+    cursor: pointer; padding: 12px 0; color: var(--text);
+    font-size: 13px; font-weight: 600;
+  }
+  details.lic[open] { padding-bottom: 14px; }
+  details.lic table { margin-top: 6px; background: var(--bg); }
+  .lic-name { font-family: Consolas, Monaco, monospace; font-size: 12px; color: var(--text); }
+  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Git Repo Manager User Guide</h1>
+  <p class="tagline">A desktop repository manager powered purely by the GitHub API + local Git · Version 1.0.0</p>
+
+  <div class="toc">
+    <a href="#intro">① Background & Purpose</a>
+    <a href="#start">② Quick Start</a>
+    <a href="#auth">③ Three Login Methods</a>
+    <a href="#usage">④ App Usage Guide</a>
+    <a href="#faq">⑤ FAQ</a>
+    <a href="#about">⑥ About Us</a>
+    <a href="#privacy">⑦ Privacy Policy</a>
+    <a href="#eula">⑧ End-User License Agreement (EULA)</a>
+    <a href="#security">⑨ Security Notes</a>
+  </div>
+
+  <!-- ============ Background & Purpose ============ -->
+  <h2 id="intro">① Background & Purpose</h2>
+
+  <h3>Why this tool</h3>
+  <p>
+    Many intranet / restricted network environments have this combination: <b>git protocol blocked</b> (SSH port 22 and git:// port 9418 are filtered),
+    but <b>HTTPS access to api.github.com works</b>. In such cases, the command-line <code>git clone</code> / <code>git push</code>
+    will hang for a long time or fail outright, and the official GitHub Desktop relies on the local git binary, so it cannot complete these operations either.
+  </p>
+  <p>
+    Git Repo Manager aims to make use of this "partially open" network condition: handle everything that can go through the API via the API,
+    and handle everything that requires actual file persistence via the local filesystem and an optional local Git installation. This way, even in restricted network environments you can still complete
+    the full set of daily collaboration tasks: <b>browsing repos, viewing/editing files, committing, pushing, pulling, and branch management</b>.
+  </p>
+
+  <h3>Design goals</h3>
+  <ul>
+    <li><b>Network resilience</b>: core browsing and remote commits go through the GitHub REST API (port 443), with no dependency on git protocol ports.</li>
+    <li><b>Real local Git</b>: commits / pushes / pulls / branch operations on local repos use the system <code>git</code>, with behavior identical to the command line and a verifiable history.</li>
+    <li><b>Two pathways in parallel</b>: remote repos support direct online editing with commit generation; local repos benefit from the full Git workflow.</li>
+    <li><b>Zero backend</b>: all capabilities run inside the Electron main process, with no self-hosted server required. Credentials are stored only in local configuration.</li>
+    <li><b>Readable & controllable</b>: review diffs before committing, list pending commits before pushing, choose merge or rebase before pulling — no silent destructive operations.</li>
+  </ul>
+
+  <div class="note">
+    <b>Positioning:</b> built for developers in restricted network environments, and for users who want a lightweight client to manage "online repos + local repos" together;
+    it is not a full replacement for GitHub Desktop, but a complementary tool targeting specific networks and workflows.
+  </div>
+
+  <!-- ============ Quick Start ============ -->
+  <h2 id="start">② Quick Start</h2>
+  <ol>
+    <li>Open the app, select a login method on the login page (recommended: <a href="#pat">Personal Access Token</a>, the fastest option).</li>
+    <li>After logging in you'll enter the repository list with four tabs: <b>Remote Repos / Local Repos / Starred Repos / Popular Repos</b>.</li>
+    <li>Click any repository card to enter its details; local repos additionally have a "📝 Local Changes" entry.</li>
+    <li>To download a remote repo to your local machine, click "⬇ Download & Init" on the remote repo's details page.</li>
+  </ol>
+
+  <!-- ============ Three Login Methods ============ -->
+  <h2 id="auth">③ Three Login Methods</h2>
+  <p>All three methods ultimately obtain a GitHub Token with the <code>repo</code> scope; what differs is how the token is obtained.</p>
+
+  <table>
+    <tr><th>Method</th><th>Prerequisites</th><th>Use case</th><th>Validity</th></tr>
+    <tr><td>Personal Access Token</td><td>None (generate directly on the web)</td><td>Personal use, fastest</td><td>Customizable (can be long-term)</td></tr>
+    <tr><td>OAuth Device Flow</td><td>OAuth App Client ID</td><td>Avoiding manual token entry, GitHub CLI-like experience</td><td>Determined by the OAuth App</td></tr>
+    <tr><td>Web OAuth (local callback)</td><td>OAuth App Client ID + callback URL</td><td>Standard web authorization flow</td><td>Determined by the OAuth App</td></tr>
+  </table>
+
+  <!-- PAT -->
+  <h3 id="pat">Method 1: Personal Access Token (recommended for getting started)</h3>
+  <ol>
+    <li>Open <a href="https://github.com/settings/tokens?type=beta">Fine-grained tokens</a> (recommended) or
+      <a href="https://github.com/settings/tokens/new">Classic tokens</a>.</li>
+    <li><b>Fine-grained</b>: Token name can be anything; pick an Expiration; Resource owner select your personal account;
+      Repository access select <b>All repositories</b> (or specific repos);
+      under Permissions set <b>Contents</b> to <b>Read and write</b> (enable additional scopes only if you need Issues / PR capabilities).</li>
+    <li><b>Classic</b>: Note can be anything, choose Expiration, and check the entire <b>repo</b> category.</li>
+    <li>Click Generate token, then copy the generated string (it is shown only once).</li>
+    <li>Return to the app's login page, select "Paste Token", paste it and click "🚀 Login & Verify".</li>
+  </ol>
+  <div class="warn">
+    <b>Warning:</b> A token is equivalent to your account password — never commit it to a repo or share it in screenshots. If you suspect it has been leaked, revoke it immediately in GitHub settings.
+  </div>
+
+  <!-- Device Flow -->
+  <h3 id="device">Method 2: OAuth Device Flow (device code)</h3>
+  <p>This is the authorization method used by GitHub CLI: the app obtains a device code, you enter a verification code in the browser to confirm, and the app polls to receive the token. <b>Only the Client ID is needed — no Client Secret.</b></p>
+
+  <h3 style="font-size:14px">Step 1 · Register an OAuth App</h3>
+  <ol>
+    <li>Open <a href="https://github.com/settings/developers">Settings → Developer settings → OAuth Apps</a>,
+      click <b>New OAuth App</b> (for organization accounts, go to Organization settings → Developer settings).</li>
+    <li>Fill in:
+      <ul>
+        <li><b>Application name</b>: anything, e.g. <code>Git Repo Manager Local</code></li>
+        <li><b>Homepage URL</b>: can be <code>https://github.com</code></li>
+        <li><b>Authorization callback URL</b>: can be <code>https://github.com</code> (the device code flow does not use a callback)</li>
+      </ul>
+    </li>
+    <li>After creation, go to the app's details page and check <b>Enable Device Flow</b> (<b>critical step</b> — if you skip this, GitHub will return
+      <code>device_flow_disabled</code>).</li>
+    <li>Copy the <b>Client ID</b> shown on the page (it looks like <code>Iv1.xxxxxxxxxxxxxxxx</code>).</li>
+  </ol>
+
+  <h3 style="font-size:14px">Step 2 · Use in the app</h3>
+  <ol>
+    <li>On the login page click the <b>⚙️</b> icon in the top-right, paste the Client ID and save.</li>
+    <li>Select the "Device Code" tab, then click to start login.</li>
+    <li>Follow the prompt to open <a href="https://github.com/login/device">github.com/login/device</a> in your browser, and enter the one-time verification code displayed by the app.</li>
+    <li>Once authorization is complete, the app will log you in automatically.</li>
+  </ol>
+
+  <div class="note">
+    <b>Scope note:</b> the app requests <code>repo read:user</code> by default (<code>repo</code> write permission is required for creating / updating repos).
+    If you need to work with private organization resources, make sure your organization has not restricted third-party OAuth Apps.
+  </div>
+
+  <!-- Web OAuth -->
+  <h3 id="web">Method 3: Web OAuth (local callback)</h3>
+  <p>Standard web authorization: the browser redirects to the GitHub authorization page → after authorization GitHub calls back to a local port → the app exchanges the code for a token.</p>
+
+  <h3 style="font-size:14px">Step 1 · Configure the OAuth App callback URL</h3>
+  <ol>
+    <li>As above, go to <b>OAuth Apps → New OAuth App</b>.</li>
+    <li><b>Authorization callback URL</b> must be exactly: <code>http://127.0.0.1:8765/callback</code></li>
+    <li>After creation, copy the <b>Client ID</b>; if you need a client secret for token exchange, generate a <b>Client Secret</b> on the same page.</li>
+  </ol>
+
+  <h3 style="font-size:14px">Step 2 · Use in the app</h3>
+  <ol>
+    <li>Fill in the Client ID in ⚙️ and save.</li>
+    <li>Select the "Web Authorization" tab and click Start — the browser will open the authorization page.</li>
+    <li>After you click Authorize, the callback received by the app listener on <code>127.0.0.1:8765</code> completes the login automatically.</li>
+  </ol>
+  <div class="warn">
+    <b>Troubleshooting:</b> if you see a port-in-use error, close the program occupying port 8765; if you see "token exchange failed", it usually means the callback URL does not exactly match the OAuth App configuration,
+    or that the app does not allow this flow — in that case, switch to the "Device Code" method.
+  </div>
+
+  <!-- ============ Usage Guide ============ -->
+  <h2 id="usage">④ App Usage Guide</h2>
+
+  <h3>Repository list</h3>
+  <ul>
+    <li><b>Remote Repos</b>: all repositories under your account (sorted by last update time).</li>
+    <li><b>Local Repos</b>: imported / downloaded local directories. Each card shows file count, directory count, and pending changes count.</li>
+    <li><b>Starred Repos</b>: repositories you have starred.</li>
+    <li><b>Popular Repos</b>: high-star projects sorted by star count.</li>
+    <li><b>Search</b>: enter keywords in the popup and press Enter; use "Back to List" to return to the original tab.</li>
+    <li><b>Refresh</b>: forcibly re-fetch data for the current tab; tab switching and returning to the list use local cache and do not re-request.</li>
+    <li><b>New / Manage</b>: create a new repo (optionally clone it locally at the same time); the management panel lets you open the directory, remove local records, or delete the remote repo (requires repo name input for double confirmation).</li>
+  </ul>
+
+  <h3>Remote repo details</h3>
+  <ul>
+    <li><b>Files</b>: tree-based browsing, code preview (follows the theme), single-file history, online editing with commit submission.</li>
+    <li><b>Commits / Branches / Tags / Contributors / Activity</b>: loaded on demand, requests are made when switching tabs.</li>
+    <li><b>⬇ Download & Init</b>: download a branch as a zip → extract → initialize Git → link remote → add to local repo list.</li>
+    <li><b>🔗 Link Remote Repo</b>: bind a local directory to a GitHub repo (supports both dropdown selection and manual input).</li>
+  </ul>
+
+  <h3>Local repo · Local Changes</h3>
+  <ul>
+    <li><b>File staging</b>: the left side groups files by "Staged / Unstaged / Untracked"; checkboxes toggle staging state.</li>
+    <li><b>Diff view</b>: click a file to show a line-by-line diff on the right.</li>
+    <li><b>Commit</b>: fill in summary and description (auto-generation available), with a confirmation dialog before committing.</li>
+    <li><b>Push</b>: the popup lists pending commits and branch mappings, then executes <code>git push</code> after confirmation.</li>
+    <li><b>Pull / Update</b>: choose merge or rebase, the choice can be remembered; a warning is shown before pulling if you have uncommitted local changes.</li>
+    <li><b>Branches</b>: switch, create, delete; the top shows ahead / behind commit counts.</li>
+  </ul>
+
+  <h3>Behavior differences between push and pull</h3>
+  <table>
+    <tr><th>Entry point</th><th>Actual action</th><th>Does it produce .git history?</th></tr>
+    <tr><td>Remote Repo · Download & Init</td><td>Download zip + initialize Git + link origin</td><td>Yes (after initialization)</td></tr>
+    <tr><td>Remote Repo · Online commit</td><td>GitHub Git Data API composes the commit</td><td>Yes (on the remote)</td></tr>
+    <tr><td>Local Repo · Push</td><td>Local <code>git push</code> (token automatically injected via HTTPS)</td><td>Yes</td></tr>
+    <tr><td>Local Repo · Update</td><td>Local <code>git pull [--rebase]</code></td><td>Yes</td></tr>
+  </table>
+
+  <!-- ============ FAQ ============ -->
+  <h2 id="faq">⑤ FAQ</h2>
+  <ul>
+    <li><b>Push fails with 401 / Authentication failed</b>: the token has expired or lacks permissions — regenerate it and make sure to check <code>repo</code> write access; for SSH remotes, check your local SSH key.</li>
+    <li><b>Push rejected (non-fast-forward)</b>: there are new commits on the remote — "Update (Pull)" first, then push.</li>
+    <li><b>Pull causes conflicts</b>: the app will not silently discard local changes — commit or stash your changes first, then pull.</li>
+    <li><b>List shows outdated times</b>: the list uses cache and loads when you enter / switch tabs; click "🔄 Refresh" to force an update. If commits exist only locally and were never pushed, GitHub will not show them.</li>
+    <li><b>Device code shows device_flow_disabled</b>: the OAuth App did not check Enable Device Flow.</li>
+    <li><b>Icon shows as the default Electron icon</b>: Windows icon cache is stale — restart Explorer to refresh it.</li>
+  </ul>
+
+  <!-- ============ About ============ -->
+  <h2 id="about">⑥ About Us</h2>
+  <p>
+    Git Repo Manager is a GitHub desktop client project targeting restricted network environments. Its goal is not to replicate every feature of every Git client,
+    but to provide a path that can truly complete daily collaboration work under the reality of "git protocol unavailable but API available."
+    The project uses a main process + renderer process architecture: all network and file operations are concentrated in the main process,
+    while the renderer only handles interaction and display — this makes auditing, replacement, and secondary development easier.
+  </p>
+
+  <div class="about-grid">
+    <div class="about-card">
+      <h4>Tech stack</h4>
+      <p>Electron 30 · Vue 3 (Composition API) · Vite 5 · Native CSS theme variables · GitHub REST API v3 · Local Git CLI</p>
+    </div>
+    <div class="about-card">
+      <h4>Architecture</h4>
+      <p>Main process handles HTTP / filesystem / git execution and IPC; a preload layer exposes a minimal interface via contextBridge; the renderer has three views: Login, Repository List, Repository Details.</p>
+    </div>
+    <div class="about-card">
+      <h4>Data & Privacy</h4>
+      <p>Tokens and configuration are stored only in the local user directory (Electron userData). The token is encrypted using OS-level credentials (Windows DPAPI / macOS Keychain) before being written to disk, and is never uploaded to any third-party server; all requests go directly to api.github.com.</p>
+    </div>
+    <div class="about-card">
+      <h4>Version & License</h4>
+      <p>Current version 1.0.0, Apache License 2.0. Supports Windows x64 (three packaging forms: installer / portable / standalone).</p>
+    </div>
+    <div class="about-card">
+      <h4>Suitable & Unsuitable</h4>
+      <p>Suitable for standard workflows: browsing, reading and writing files, committing, branching, and pushing. Not provided: submodules, LFS large files, advanced conflict merge editors, and other advanced capabilities.</p>
+    </div>
+    <div class="about-card">
+      <h4>Feedback</h4>
+      <p>Issues and suggestions are welcome via the project repository Issues — please include the operation path, error message, and version number to help with diagnosis.</p>
+    </div>
+  </div>
+
+  <h3>Third-party Licenses</h3>
+  <p>
+    Git Repo Manager itself is released under the <b>Apache License 2.0</b>. The installer also includes the following third-party components, all of which allow redistribution;
+    the full original Chromium / Node.js license texts are provided alongside in <code>LICENSES.chromium.html</code> and
+    <code>LICENSE.electron.txt</code> inside the installation directory.
+  </p>
+
+  <table>
+    <thead>
+      <tr><th style="width:32%">Component</th><th style="width:14%">Version</th><th>License</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="lic-name">Electron</td><td>30.5.1</td><td>MIT</td></tr>
+      <tr><td class="lic-name">Chromium</td><td>124</td><td>BSD-3-Clause, etc. (see LICENSES.chromium.html)</td></tr>
+      <tr><td class="lic-name">Node.js</td><td>20.16.0</td><td>MIT</td></tr>
+    </tbody>
+  </table>
+
+  <details class="lic">
+    <summary>npm dependency list (51 packages total, all permissive licenses such as MIT / BSD / ISC)</summary>
+    <table>
+      <thead>
+        <tr><th style="width:38%">Package</th><th style="width:14%">Version</th><th>License</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="lic-name">@babel/helper-string-parser</td><td>7.29.14</td><td>MIT</td></tr>
+        <tr><td class="lic-name">@babel/helper-validator-identifier</td><td>7.29.7</td><td>MIT</td></tr>
+        <tr><td class="lic-name">@babel/parser</td><td>7.29.14</td><td>MIT</td></tr>
+        <tr><td class="lic-name">@babel/types</td><td>7.29.14</td><td>MIT</td></tr>
+        <tr><td class="lic-name">@jridgewell/sourcemap-codec</td><td>1.6.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">@vue/compiler-core</td><td>3.5.45</td><td>MIT</td></tr>
+        <tr><td class="lic-name">@vue/compiler-dom</td><td>3.5.45</td><td>MIT</td></tr>
+        <tr><td class="lic-name">@vue/compiler-sfc</td><td>3.5.45</td><td>MIT</td></tr>
+        <tr><td class="lic-name">@vue/compiler-ssr</td><td>3.5.45</td><td>MIT</td></tr>
+        <tr><td class="lic-name">@vue/reactivity</td><td>3.5.45</td><td>MIT</td></tr>
+        <tr><td class="lic-name">@vue/runtime-core</td><td>3.5.45</td><td>MIT</td></tr>
+        <tr><td class="lic-name">@vue/runtime-dom</td><td>3.5.45</td><td>MIT</td></tr>
+        <tr><td class="lic-name">@vue/server-renderer</td><td>3.5.45</td><td>MIT</td></tr>
+        <tr><td class="lic-name">@vue/shared</td><td>3.5.45</td><td>MIT</td></tr>
+        <tr><td class="lic-name">adm-zip</td><td>0.5.18</td><td>MIT</td></tr>
+        <tr><td class="lic-name">ajv</td><td>6.15.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">ajv-formats</td><td>2.1.1</td><td>MIT</td></tr>
+        <tr><td class="lic-name">atomically</td><td>1.7.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">conf</td><td>10.2.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">csstype</td><td>3.2.4</td><td>MIT</td></tr>
+        <tr><td class="lic-name">debounce-fn</td><td>4.0.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">dot-prop</td><td>6.0.1</td><td>MIT</td></tr>
+        <tr><td class="lic-name">electron-store</td><td>8.2.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">entities</td><td>7.0.1</td><td>BSD-2-Clause</td></tr>
+        <tr><td class="lic-name">env-paths</td><td>2.2.1</td><td>MIT</td></tr>
+        <tr><td class="lic-name">estree-walker</td><td>2.0.2</td><td>MIT</td></tr>
+        <tr><td class="lic-name">fast-deep-equal</td><td>3.1.3</td><td>MIT</td></tr>
+        <tr><td class="lic-name">fast-uri</td><td>3.1.9</td><td>BSD-3-Clause</td></tr>
+        <tr><td class="lic-name">find-up</td><td>3.0.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">highlight.js</td><td>11.12.0</td><td>BSD-3-Clause</td></tr>
+        <tr><td class="lic-name">is-obj</td><td>2.0.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">json-schema-traverse</td><td>0.4.1</td><td>MIT</td></tr>
+        <tr><td class="lic-name">json-schema-typed</td><td>7.0.3</td><td>BSD-2-Clause</td></tr>
+        <tr><td class="lic-name">locate-path</td><td>3.0.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">magic-string</td><td>0.30.21</td><td>MIT</td></tr>
+        <tr><td class="lic-name">marked</td><td>4.3.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">mimic-fn</td><td>3.1.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">nanoid</td><td>3.3.20</td><td>MIT</td></tr>
+        <tr><td class="lic-name">onetime</td><td>5.1.2</td><td>MIT</td></tr>
+        <tr><td class="lic-name">p-limit</td><td>2.3.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">p-locate</td><td>3.0.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">p-try</td><td>2.2.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">path-exists</td><td>3.0.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">picocolors</td><td>1.1.1</td><td>ISC</td></tr>
+        <tr><td class="lic-name">pkg-up</td><td>3.1.0</td><td>MIT</td></tr>
+        <tr><td class="lic-name">postcss</td><td>8.5.33</td><td>MIT</td></tr>
+        <tr><td class="lic-name">require-from-string</td><td>2.0.2</td><td>MIT</td></tr>
+        <tr><td class="lic-name">semver</td><td>6.3.2</td><td>ISC</td></tr>
+        <tr><td class="lic-name">source-map-js</td><td>1.2.2</td><td>BSD-3-Clause</td></tr>
+        <tr><td class="lic-name">type-fest</td><td>2.19.0</td><td>MIT or CC0-1.0</td></tr>
+        <tr><td class="lic-name">vue</td><td>3.5.45</td><td>MIT</td></tr>
+      </tbody>
+    </table>
+    <p style="margin:10px 0 0;font-size:12px">
+      Counts: MIT 43 · BSD-3-Clause 3 · BSD-2-Clause 2 · ISC 2 · MIT or CC0-1.0 1.
+      Of these, <code>@vue/compiler-*</code>, <code>postcss</code>, <code>@babel/*</code> etc. are build-time dependencies — they are shipped in the package but not loaded at runtime.
+    </p>
+  </details>
+
+  <!-- ============ Privacy Policy (full text) ============ -->
+  <h2 id="privacy">⑦ Privacy Policy</h2>
+  <p class="meta">Effective Date: November 20, 2026 ｜ Developer / Operator: Uaison (Wang Huaisen) ｜ Contact: 752546024@qq.com</p>
+  <p>This Privacy Policy describes the practices of Git Repo Manager (the "App") regarding the collection, use, storage, and protection of user information.
+    The App is a purely client-side desktop tool with <b>no dependency on any self-hosted backend server</b>, so the scope of data processing is extremely limited.</p>
+
+  <h3>1. Information Collection</h3>
+  <p>The App <b>does not actively collect or upload any user data</b> to the developer or to any third-party servers. Specifically:</p>
+  <ul>
+    <li><b>Personal account information:</b> no personally identifiable information such as name, email, or phone number is collected.</li>
+    <li><b>Usage behavior data:</b> no telemetry, no user behavior analytics, no crash reporting.</li>
+    <li><b>Device information:</b> no device fingerprints, IP addresses, geographic location, or similar data is collected.</li>
+  </ul>
+  <p>All data generated during use is stored in your local user directory and never leaves your device.</p>
+
+  <h3>2. Handling of the GitHub Token</h3>
+  <p>The App needs to access GitHub repositories, so it will obtain a GitHub Personal Access Token (or an access token obtained through the OAuth flow, collectively the "Token"):</p>
+  <ul>
+    <li><b>How it is obtained:</b> you actively paste the Token, or it is obtained through the official GitHub OAuth flow (device code / web authorization) — the Token is issued directly by GitHub.</li>
+    <li><b>How it is stored:</b> stored only in a configuration file inside the local user directory, encrypted with OS-level credential encryption (Windows DPAPI / macOS Keychain / Linux libsecret). The encrypted storage prefix is <code>enc:v1:</code>, and it <b>cannot be decrypted on any other device or under any other user account</b>.</li>
+    <li><b>How it is used:</b> used only to call the GitHub REST API (<code>api.github.com</code>) and for remote authentication during local Git operations (injected into the remote URL during push / pull, discarded immediately after use, never written to disk in plaintext).</li>
+    <li><b>Sharing:</b> the Token is never sent to the developer or to any third party — it connects only directly to GitHub's official services.</li>
+    <li><b>How to delete:</b> logging out in the app clears the local Token; you can also manually delete the configuration directory to remove it completely; you can also revoke the Token at any time in your GitHub account settings.</li>
+  </ul>
+
+  <h3>3. Destination of Network Requests</h3>
+  <p>All network requests go directly to GitHub's official domains:</p>
+  <ul>
+    <li><code>api.github.com</code> — GitHub REST API</li>
+    <li><code>github.com</code> — OAuth authorization and code download</li>
+  </ul>
+  <p>The Web OAuth callback address is the local loopback address <code>http://127.0.0.1:8765/callback</code>, which listens only temporarily during authorization and closes the port immediately after completion — it is never exposed externally.</p>
+
+  <h3>4. Local File Access</h3>
+  <ul>
+    <li>When you select "Import Local Repo" or "Download & Init", the App reads and writes files and Git metadata (<code>.git</code>) in the directory you specify.</li>
+    <li>These operations occur entirely locally — file contents are never uploaded.</li>
+    <li>The App does not read or access any directories you have not explicitly specified.</li>
+  </ul>
+
+  <h3>5. Local Data Storage Location & Clearing</h3>
+  <table>
+    <tr><th>System</th><th>Configuration directory</th></tr>
+    <tr><td>Windows</td><td><code>%APPDATA%\git-repo-manager\</code></td></tr>
+    <tr><td>macOS</td><td><code>~/Library/Application Support/git-repo-manager/</code></td></tr>
+    <tr><td>Linux</td><td><code>~/.config/git-repo-manager/</code></td></tr>
+  </table>
+  <p><b>Uninstalling the App does not automatically delete these configurations.</b> To remove them completely, manually delete the directories above.</p>
+
+  <h3>6. Minor Protection</h3>
+  <p>The App is intended for developers and is not specifically designed for minors. If you are a minor, please use it under the guidance of a guardian.</p>
+
+  <h3>7. Policy Updates</h3>
+  <p>This policy may be updated as features change. Updates will be published synchronously within the app (Help → Privacy Policy), and material changes will be notified in a prominent way.</p>
+
+  <h3>8. Contact Us</h3>
+  <p>Email: 752546024@qq.com ｜ Online version: <a href="https://uaison.github.io/git-repo-manager/privacy.html" target="_blank" rel="noreferrer">https://uaison.github.io/git-repo-manager/privacy.html</a></p>
+
+  <!-- ============ End-User License Agreement (full text) ============ -->
+  <h2 id="eula">⑧ End-User License Agreement (EULA)</h2>
+  <p class="meta">Effective Date: November 20, 2026 ｜ Licensor: Uaison (Wang Huaisen)</p>
+  <p>Thank you for using Git Repo Manager (the "Software"). Please read this Agreement carefully before installing or using the Software.
+    By installing, copying, or otherwise using the Software, you agree to be bound by the terms of this Agreement.
+    If you do not agree, do not install or use the Software and please delete all copies of it.</p>
+
+  <h3>1. License Grant</h3>
+  <ul>
+    <li>The Software is released under the <b>Apache License 2.0</b> (hereafter "Apache-2.0"). The Licensor grants you the rights to copy, modify, redistribute (including for commercial use), and the related patent authorization under that license — all of which are perpetual and irrevocable.</li>
+    <li>Redistribution must comply with Section 4 of Apache-2.0: you must preserve the copyright notices of the Software, the <code>LICENSE</code> text, the contents of the <code>NOTICE</code> file, and conspicuously mark any modifications you have made in modified files.</li>
+    <li>Pursuant to Section 6 of Apache-2.0, this Agreement does not grant any trademark or brand usage rights: you may not release modified versions under the name "Git Repo Manager", nor may you imply that the Licensor endorses your derivative works.</li>
+    <li>You may not use the Software for any illegal purpose, or for any use that violates the terms of third-party services such as GitHub.</li>
+  </ul>
+
+  <h3>2. Intellectual Property</h3>
+  <ul>
+    <li>The copyright of the Software is owned by the Licensor.</li>
+    <li>The "Git Repo Manager" name and app icon are identifiers of the Licensor and are not within the scope of the Apache-2.0 grant.</li>
+    <li>The Software contains third-party open-source components (Electron, Chromium, Node.js, and several npm dependencies). Their intellectual property rights belong to their respective holders. See ⑥ About Us → Third-party Licenses, along with <code>LICENSES.chromium.html</code> and <code>LICENSE.electron.txt</code> in the installation directory, for the relevant licenses.</li>
+  </ul>
+
+  <h3>3. Provided "As Is" and Disclaimer</h3>
+  <ul>
+    <li>The Software is provided "AS IS". The Licensor makes no warranties of any kind, express or implied, including but not limited to implied warranties of merchantability, fitness for a particular purpose, and non-infringement.</li>
+    <li>To the maximum extent permitted by applicable law, the Licensor shall not be liable for any direct, indirect, incidental, special, or consequential damages (including but not limited to data loss, loss of profits, business interruption) arising from or related to the use or inability to use the Software, even if the possibility of such damages has been advised.</li>
+    <li>You understand and agree: the Software reads and writes files in your specified local Git repositories. Please back up your data before operating — the Licensor is not responsible for file changes or losses caused by user error.</li>
+  </ul>
+
+  <h3>4. Third-Party Services</h3>
+  <ul>
+    <li>The Software depends on APIs and OAuth services provided by GitHub. When using the relevant features, you are also bound by GitHub's terms of service and privacy statements.</li>
+    <li>You are solely responsible for the security of your GitHub account and Token. It is recommended to use a Fine-grained Token with minimum required permissions and rotate it regularly.</li>
+  </ul>
+
+  <h3>5. Data & Privacy</h3>
+  <ul>
+    <li>The Software does not collect or upload any user data and does not depend on any self-hosted backend.</li>
+    <li>Your GitHub Token is stored locally using OS-level encryption — see ⑦ Privacy Policy for details.</li>
+    <li>The Licensor will never access your Token or repository contents.</li>
+  </ul>
+
+  <h3>6. Updates & Termination</h3>
+  <ul>
+    <li>The Licensor may release updated versions of the Software at its own discretion at any time. Updates may include feature changes, bug fixes, or security enhancements.</li>
+    <li>You may stop using and delete the Software at any time, at which point this Agreement terminates, but rights and obligations accrued prior to termination remain unaffected.</li>
+  </ul>
+
+  <h3>7. Applicable Law & Dispute Resolution</h3>
+  <ul>
+    <li>This Agreement is governed by the laws of the People's Republic of China.</li>
+    <li>Any disputes arising from this Agreement shall be resolved amicably by the parties. If no agreement is reached, disputes shall be submitted to the competent People's Court at the Licensor's location.</li>
+  </ul>
+
+  <h3>8. Changes to This Agreement</h3>
+  <p>The Licensor reserves the right to modify this Agreement at any time. The modified Agreement will be published in the app and in this file. Continued use of the Software constitutes your acceptance of the modified Agreement.</p>
+
+  <h3>9. Contact</h3>
+  <p>Email: 752546024@qq.com ｜ Online version: <a href="https://uaison.github.io/git-repo-manager/eula.html" target="_blank" rel="noreferrer">https://uaison.github.io/git-repo-manager/eula.html</a></p>
+  <div class="note">This Agreement is a supplementary explanation to Apache-2.0 (disclaimers and third-party service notices). It does not add further restrictions to the rights granted by Apache-2.0; if there is a conflict between this Agreement and Apache-2.0, Apache-2.0 shall prevail.</div>
+
+  <!-- ============ Security Notes ============ -->
+  <h2 id="security">⑨ Security Notes</h2>
+  <ul>
+    <li><b>Token encryption:</b> storage and reading both go through OS-level credential encryption and decryption; when upgrading from an older version, plaintext tokens are automatically encrypted at startup.</li>
+    <li><b>Transport injection:</b> during push / pull, the Token is injected into the remote URL, used immediately, and never written to disk in plaintext.</li>
+    <li><b>Electron Fuses:</b> <code>ELECTRON_RUN_AS_NODE</code>, <code>NODE_OPTIONS</code>, and <code>--inspect</code>
+      debug entry points are disabled, and the app is forced to load its code only from <code>app.asar</code> to prevent debugger attachment and code injection.</li>
+    <li><b>Renderer obfuscation:</b> production builds apply identifier renaming, string array extraction, and control-flow flattening to the renderer JavaScript to raise the bar for static decompilation.</li>
+    <li><b>OAuth callback:</b> only listens on <code>127.0.0.1:8765</code> — no public network binding — and immediately releases the port after authorization completes.</li>
+    <li><b>Recommendations:</b> prefer a Fine-grained Personal Access Token with the minimum necessary permissions, rotate it regularly; do not copy configuration files across multiple devices.</li>
+  </ul>
+
+  <footer>
+    Git Repo Manager 1.0.0 · A desktop repository manager powered purely by the GitHub API + local Git · Apache License 2.0
+  </footer>
+</div>
+</body>
+</html>

@@ -2,7 +2,7 @@
   <div class="repo-detail gl-app">
     <!-- ========== 顶部工具栏（菜单栏） ========== -->
     <header class="detail-top">
-      <button class="btn-back" @click="$emit('back')">← 仓库列表</button>
+      <button class="btn-back" @click="$emit('back')">{{ t('repoDetail.backToList') }}</button>
       <div class="repo-breadcrumb">
         <span class="owner">{{ repo.owner?.login || repo.full_name?.split('/')[0] }}</span>
         <span class="sep">/</span>
@@ -11,27 +11,27 @@
           v-if="repo.private === true || repo.private === false"
           class="vis-badge"
           :class="repo.private ? 'is-private' : 'is-public'"
-        >{{ repo.private ? '私有' : '公开' }}</span>
-        <a class="open-gh" @click="openOnGithub" title="在 GitHub 网页打开">🔗</a>
+        >{{ repo.private ? t('common.privacy') : t('common.public') }}</span>
+        <a class="open-gh" @click="openOnGithub" :title="t('repoDetail.githubOpenTooltip')">🔗</a>
       </div>
 
       <!-- 分支选择 + 管理 -->
       <div class="branch-group" v-if="!repo._isLocal">
-        <span class="label">分支</span>
+        <span class="label">{{ t('repoDetail.branch') }}</span>
         <BranchDropdown v-model="selectedBranch" :branches="branchOptions" variant="header" @change="onBranchChange" />
         <div class="branch-popover-wrap" v-if="canManageBranches">
-          <button class="btn-manage" @click="showBranchPanel = !showBranchPanel" title="管理分支">管理 ▾</button>
+          <button class="btn-manage" @click="showBranchPanel = !showBranchPanel" :title="t('repoDetail.manageBranchTooltip')">{{ t('repoDetail.manageBranch') }} ▾</button>
           <div v-if="showBranchPanel" class="branch-popover" @click.stop>
             <div class="popover-section">
-              <div class="popover-title">操作</div>
-              <button class="popover-btn" @click="showBranchPanel = false; showCreateBranch = true">➕ 新建分支</button>
-              <button class="popover-btn" :disabled="branches.length <= 1" @click="showBranchPanel = false; showDeleteBranch = true">🗑️ 删除当前分支</button>
-              <button class="popover-btn" @click="showBranchPanel = false; switchTab('tags')">🏷️ 管理标签</button>
-              <button class="popover-btn" @click="showBranchPanel = false; switchTab('commits')">📜 提交历史</button>
+              <div class="popover-title">{{ t('repoDetail.operationLabel') }}</div>
+              <button class="popover-btn" @click="showBranchPanel = false; showCreateBranch = true">{{ t('repoDetail.newBranch') }}</button>
+              <button class="popover-btn" :disabled="branches.length <= 1" @click="showBranchPanel = false; showDeleteBranch = true">{{ t('repoDetail.deleteCurrentBranch') }}</button>
+              <button class="popover-btn" @click="showBranchPanel = false; switchTab('tags')">{{ t('repoDetail.manageTags') }}</button>
+              <button class="popover-btn" @click="showBranchPanel = false; switchTab('commits')">{{ t('repoDetail.commitHistory') }}</button>
             </div>
             <div class="popover-section">
-              <div class="popover-title">从本地同步</div>
-              <button class="popover-btn" @click="showBranchPanel = false; showMerge = true">🔀 合并另一个分支到当前</button>
+              <div class="popover-title">{{ t('repoDetail.syncFromLocal') }}</div>
+              <button class="popover-btn" @click="showBranchPanel = false; showMerge = true">{{ t('repoDetail.mergeBranch') }}</button>
             </div>
           </div>
         </div>
@@ -41,29 +41,39 @@
         <button
           v-if="isLocalRepo"
           class="btn-action"
-          :title="isRemoteLinked ? '已关联远程仓库，点击可修改' : '关联 GitHub 远程仓库后才能拉取/推送'"
+          :title="isRemoteLinked ? t('repoDetail.remoteExistsModify') : t('repoDetail.linkRemoteHint')"
           @click="openLinkPanel"
-        >🔗 {{ isRemoteLinked ? repo.full_name : '关联远程仓库' }}</button>
-        <button class="btn-action" v-if="!isLocalRepo" :disabled="refreshing" @click="refreshRemote" title="重新获取分支、文件与当前标签页数据">
-          {{ refreshing ? '刷新中...' : '🔄 刷新' }}
+        >🔗 {{ isRemoteLinked ? repo.full_name : t('repoDetail.linkRemote') }}</button>
+        <button class="btn-action" v-if="!isLocalRepo" :disabled="refreshing" @click="refreshRemote" :title="t('repoDetail.refreshTooltip')">
+          {{ refreshing ? t('repoDetail.refreshing') : t('repoDetail.refresh') }}
         </button>
         <button
           v-if="!isLocalRepo"
           class="btn-action primary"
           :disabled="pulling"
-          title="下载该分支 zip 快照并初始化为本地 Git 仓库"
+          :title="t('repoDetail.downloadTooltip')"
           @click="showPullPanel = true"
-        >{{ pulling ? '下载中...' : '⬇ 下载并初始化' }}</button>
+        >{{ pulling ? t('repoDetail.downloading') : t('repoDetail.downloadInit') }}</button>
         <button
           v-else
           class="btn-action primary"
           :disabled="pullingLocal || !isRemoteLinked"
-          :title="isRemoteLinked ? '执行 git pull（合并/变基）更新本地分支' : '请先关联 GitHub 远程仓库'"
+          :title="isRemoteLinked ? t('repoDetail.pullTooltip') : t('repoDetail.linkRemoteFirst')"
           @click="doLocalPull"
-        >{{ pullingLocal ? '更新中...' : '⬇ 更新' }}</button>
-        <button class="btn-action primary-ghost" :disabled="!stagedFiles.length" @click="showPushPanel = true">
-          🚀 推送 <span v-if="stagedFiles.length" class="count-badge">{{ stagedFiles.length }}</span>
+        >{{ pullingLocal ? t('repoDetail.updating') : t('repoDetail.update') }}</button>
+
+        <!-- 主题 + 语言切换（整组靠右） -->
+        <div style="flex: 1"></div>
+        <button class="btn-action btn-tool" :title="t('theme.current', { label: ({ system: t('theme.system'), light: t('theme.light'), dark: t('theme.dark') }[themeMode.value]) })" @click="onToggleTheme">
+          {{ themeIcon }}
         </button>
+        <div class="lang-switch detail-lang-switch" @click.stop>
+          <button class="btn-action btn-tool" :title="t('common.language')" @click="langOpen = !langOpen">🌐</button>
+          <div v-if="langOpen" class="lang-menu">
+            <div :class="['lang-item', { active: locale === 'zh' }]" @click="setLanguage('zh')">{{ t('common.languageZh') }}</div>
+            <div :class="['lang-item', { active: locale === 'en' }]" @click="setLanguage('en')">{{ t('common.languageEn') }}</div>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -74,14 +84,14 @@
           <span class="gl-project-avatar">{{ projectInitial }}</span>
           <div class="gl-project-meta">
             <div class="gl-project-name" :title="repo.full_name || repo.name">{{ repo.name }}</div>
-            <div class="gl-project-path">{{ repo.owner?.login || '本地项目' }}</div>
+            <div class="gl-project-path">{{ repo.owner?.login || t('repoDetail.localProject') }}</div>
           </div>
         </div>
         <nav class="gl-nav">
-          <a class="gl-nav-item" :class="{ active: activeTab === 'overview' }" @click="switchTab('overview')" :title="'概览'">
-            <span class="gl-nav-ico">🏠</span><span class="gl-nav-label" v-if="!sidebarCollapsed">概览</span>
+          <a class="gl-nav-item" :class="{ active: activeTab === 'overview' }" @click="switchTab('overview')" :title="t('repoDetail.overview')">
+            <span class="gl-nav-ico">🏠</span><span class="gl-nav-label" v-if="!sidebarCollapsed">{{ t('repoDetail.overview') }}</span>
           </a>
-          <div class="gl-nav-group" v-if="!sidebarCollapsed">版本库</div>
+          <div class="gl-nav-group" v-if="!sidebarCollapsed">{{ t('repoDetail.versionControl') }}</div>
           <a
             v-for="item in repoNavItems"
             :key="item.key"
@@ -97,11 +107,11 @@
             v-if="isLocalRepo"
             class="gl-nav-item"
             :class="{ active: activeTab === 'changes' }"
-            title="本地改动"
+            title="{{ t('repoDetail.localChanges') }}"
             @click="switchTab('changes')"
           >
             <span class="gl-nav-ico">📝</span>
-            <span class="gl-nav-label" v-if="!sidebarCollapsed">本地改动</span>
+            <span class="gl-nav-label" v-if="!sidebarCollapsed">{{ t('repoDetail.localChanges') }}</span>
             <span v-if="hasLocalChanges" class="nav-count-badge">{{ gitChanges.length }}</span>
           </a>
           <a
@@ -117,7 +127,7 @@
           </a>
         </nav>
         <button class="gl-collapse" @click="sidebarCollapsed = !sidebarCollapsed">
-          {{ sidebarCollapsed ? '»' : '« 折叠边栏' }}
+          {{ sidebarCollapsed ? t('repoDetail.sidebarExpand') : t('repoDetail.sidebarCollapse') }}
         </button>
       </aside>
 
@@ -131,7 +141,7 @@
               <span class="gl-sep">»</span>
               <span class="gl-crumb" @click="switchTab('overview')">{{ repo.name }}</span>
               <span class="gl-sep">»</span>
-              <span class="gl-crumb" @click="switchTab('files')">存储库</span>
+              <span class="gl-crumb" @click="switchTab('files')">{{ t('repoDetail.breadcrumbRepo') }}</span>
               <template v-if="activeTab !== 'overview' && activeTab !== 'files'">
                 <span class="gl-sep">»</span>
                 <span class="gl-crumb-current">{{ pageTitle }}</span>
@@ -141,7 +151,7 @@
                 <span class="gl-crumb-current">{{ currentDirPart }}</span>
               </template>
             </div>
-            <a class="gl-open-ext" title="在 GitHub 打开" @click="openOnGithub">🔗</a>
+            <a class="gl-open-ext" :title="t('repoDetail.openOnGithub')" @click="openOnGithub">🔗</a>
           </div>
 
           <!-- 分支 / 操作栏 -->
@@ -155,18 +165,25 @@
                 v-if="activeTab === 'commits'"
                 v-model="commitFilter"
                 class="gl-filter"
-                placeholder="按提交消息过滤"
+                :placeholder="t('repoDetail.filterByMessage')"
               />
               <input
                 v-else-if="activeTab === 'tags'"
                 v-model="tagFilter"
                 class="gl-filter"
-                placeholder="根据标签名称过滤"
+                :placeholder="t('repoDetail.filterByTag')"
               />
-              <button v-if="activeTab === 'files'" class="gl-btn" @click="showFileFinder = true">🔍 查找文件</button>
-              <button v-if="activeTab === 'files' || activeTab === 'overview'" class="gl-btn" @click="switchTab('commits')">🕘 历史</button>
-              <button v-if="activeTab === 'tags' && canManageContent" class="gl-btn gl-btn-primary" @click="openCreateTag">＋ 新建标签</button>
-              <button v-if="activeTab === 'releases' && canManageContent" class="gl-btn gl-btn-primary" @click="openCreateRelease">＋ 新建发布</button>
+              <button v-if="activeTab === 'files'" class="gl-btn" @click="showFileFinder = true">{{ t('repoDetail.findFile') }}</button>
+              <button v-if="activeTab === 'files' || activeTab === 'overview'" class="gl-btn" @click="switchTab('commits')">{{ t('repoDetail.history') }}</button>
+              <button v-if="activeTab === 'tags' && canManageContent" class="gl-btn gl-btn-primary" @click="openCreateTag">{{ t('repoDetail.newTag') }}</button>
+              <button v-if="activeTab === 'releases' && canManageContent" class="gl-btn gl-btn-primary" @click="openCreateRelease">{{ t('repoDetail.newRelease') }}</button>
+              <template v-if="isLocalRepo && gitAvailable && activeTab !== 'changes'">
+                <span v-if="behindCount !== null && behindCount > 0" class="changes-sync-chip behind" :title="t('repoDetail.fetchLogBehind', { count: behindCount })">↓ {{ behindCount }}</span>
+                <span v-if="aheadCount !== null && aheadCount > 0" class="changes-sync-chip ahead" :title="t('repoDetail.pushNewBranch')">↑ {{ aheadCount }}</span>
+                <button class="gl-btn" :disabled="fetchingLocal" @click="doLocalFetch" :title="t('repoDetail.fetchTooltip')">{{ fetchingLocal ? t('repoDetail.fetching') : '🔍 ' + t('repoDetail.fetch') }}</button>
+                <button class="gl-btn" :disabled="pullingLocal" @click="doLocalPull" :title="t('repoDetail.pullLocalTooltip')">{{ pullingLocal ? t('repoDetail.pulling') : '⬇ ' + t('common.pull') }}</button>
+                <button class="gl-btn gl-btn-primary" :disabled="pushingLocal || aheadCount === 0" @click="doLocalPush" :title="t('repoDetail.pushLocalTooltip')">{{ pushingLocal ? t('repoDetail.pushing') : '⬆ ' + t('common.push') }}</button>
+              </template>
             </div>
           </div>
 
@@ -175,15 +192,15 @@
             <div class="gl-card">
               <div class="gl-card-head"><span class="gl-card-title">README</span></div>
               <div v-if="readmeContent" class="markdown-body gl-readme" v-html="renderedReadme"></div>
-              <div v-else class="gl-empty">该仓库暂无 README 文件</div>
+              <div v-else class="gl-empty">{{ t('repoDetail.noReadme') }}</div>
             </div>
             <div class="gl-card">
-              <div class="gl-card-head"><span class="gl-card-title">项目信息</span></div>
+              <div class="gl-card-head"><span class="gl-card-title">{{ t('repoDetail.projectInfo') }}</span></div>
               <div class="gl-info-grid">
-                <div><span class="gl-info-k">仓库</span>{{ repo.full_name || '(本地项目)' }}</div>
-                <div><span class="gl-info-k">当前分支</span>{{ selectedBranch }}</div>
-                <div><span class="gl-info-k">提交数</span>{{ commits.length || '—' }}</div>
-                <div><span class="gl-info-k">标签数</span>{{ tags.length || '—' }}</div>
+                <div><span class="gl-info-k">{{ t('repoDetail.repo') }}</span>{{ repo.full_name || t('repoDetail.localProject') }}</div>
+                <div><span class="gl-info-k">{{ t('repoDetail.currentBranch') }}</span>{{ selectedBranch }}</div>
+                <div><span class="gl-info-k">{{ t('repoDetail.commitCount') }}</span>{{ commits.length || t('common.na') }}</div>
+                <div><span class="gl-info-k">{{ t('repoDetail.tagCount') }}</span>{{ tags.length || t('common.na') }}</div>
               </div>
             </div>
           </section>
@@ -194,33 +211,33 @@
             <template v-if="selectedFile && !selectedFile._local">
               <div class="gl-card gl-file-head">
                 <div class="gl-file-title">
-                  <button class="gl-back-inline" title="返回目录" @click="closeFileView">←</button>
+                  <button class="gl-back-inline" :title="t('repoDetail.backToDir')" @click="closeFileView">←</button>
                   <span class="gl-file-name">{{ currentPath }}</span>
                   <span class="gl-file-size" v-if="selectedFile.size">{{ fileSize(selectedFile.size) }}</span>
                   <span v-if="selectedFile.sha" class="gl-file-sha">{{ selectedFile.sha.slice(0, 7) }}</span>
                 </div>
                 <div class="gl-file-actions">
                   <div class="gl-seg" v-if="!isLargeFile && !isImage">
-                    <button :class="['gl-seg-btn', viewMode === 'preview' ? 'active' : '']" @click="viewMode = 'preview'">显示源文件</button>
-                    <button :class="['gl-seg-btn', viewMode === 'edit' ? 'active' : '']" @click="viewMode = 'edit'">编辑</button>
+                    <button :class="['gl-seg-btn', viewMode === 'preview' ? 'active' : '']" @click="viewMode = 'preview'">{{ t('repoDetail.showSource') }}</button>
+                    <button :class="['gl-seg-btn', viewMode === 'edit' ? 'active' : '']" @click="viewMode = 'edit'">{{ t('repoDetail.edit') }}</button>
                   </div>
-                  <span v-if="isLargeFile" class="gl-muted">文件过大，只读</span>
-                  <button class="gl-btn" @click="openFileHistory">🕘 历史</button>
-                  <button class="gl-btn" @click="openRemoteFileInGithub">🔗 在 GitHub 打开</button>
-                  <button v-if="isDirty" class="gl-btn" @click="discardChanges">丢弃</button>
+                  <span v-if="isLargeFile" class="gl-muted">{{ t('repoDetail.fileTooLarge') }}</span>
+                  <button class="gl-btn" @click="openFileHistory">{{ t('repoDetail.history') }}</button>
+                  <button class="gl-btn" @click="openRemoteFileInGithub">{{ t('repoDetail.openOnGithub') }}</button>
+                  <button v-if="isDirty" class="gl-btn" @click="discardChanges">{{ t('repoDetail.discard') }}</button>
                   <button
                     v-if="viewMode === 'edit' && !isLargeFile"
                     class="gl-btn gl-btn-green"
                     :disabled="!isDirty || saving"
                     @click="saveRemoteFile"
-                  >{{ saving ? '提交中...' : '保存并提交' }}</button>
+                  >{{ saving ? t('repoDetail.committing') : t('repoDetail.saveCommit') }}</button>
                 </div>
               </div>
               <div class="gl-code-card">
                 <template v-if="viewMode === 'preview'">
                   <div v-if="isImage" class="image-view">
                     <img v-if="imageDataUrl" :src="imageDataUrl" :alt="currentPath" />
-                    <p v-else class="image-loading">{{ imageLoading ? '图片加载中...' : '无法加载图片' }}</p>
+                    <p v-else class="image-loading">{{ imageLoading ? t('repoDetail.loadingImage') : t('repoDetail.noImage') }}</p>
                   </div>
                   <div v-else-if="isMarkdown" class="markdown-body gl-readme" v-html="renderedMarkdown"></div>
                   <div v-else class="gl-code-view">
@@ -244,20 +261,20 @@
             <template v-else-if="currentLocalPath">
               <div class="gl-card gl-file-head">
                 <div class="gl-file-title">
-                  <button class="gl-back-inline" title="返回目录" @click="closeFileView">←</button>
+                  <button class="gl-back-inline" :title="t('repoDetail.backToDir')" @click="closeFileView">←</button>
                   <span class="gl-file-name">{{ currentLocalPath }}</span>
-                  <span class="gl-file-size">本地</span>
+                  <span class="gl-file-size">{{ t('repoDetail.localLabel') }}</span>
                   <span class="gl-file-sha" :title="localDir">{{ localDir }}</span>
                 </div>
                 <div class="gl-file-actions">
                   <div class="gl-seg" v-if="!isLargeFile && !isLocalImage">
-                    <button :class="['gl-seg-btn', localViewMode === 'preview' ? 'active' : '']" @click="localViewMode = 'preview'">显示源文件</button>
-                    <button :class="['gl-seg-btn', localViewMode === 'edit' ? 'active' : '']" @click="localViewMode = 'edit'">编辑</button>
+                    <button :class="['gl-seg-btn', localViewMode === 'preview' ? 'active' : '']" @click="localViewMode = 'preview'">{{ t('repoDetail.showSource') }}</button>
+                    <button :class="['gl-seg-btn', localViewMode === 'edit' ? 'active' : '']" @click="localViewMode = 'edit'">{{ t('repoDetail.edit') }}</button>
                   </div>
-                  <button class="gl-btn" @click="openFileHistory">🕘 历史</button>
-                  <button v-if="isLocalDirty && !isLocalImage" class="gl-btn" @click="localEditorContent = localOriginalContent">丢弃</button>
+                  <button class="gl-btn" @click="openFileHistory">{{ t('repoDetail.history') }}</button>
+                  <button v-if="isLocalDirty && !isLocalImage" class="gl-btn" @click="localEditorContent = localOriginalContent">{{ t('repoDetail.discard') }}</button>
                   <button v-if="!isLocalImage" class="gl-btn gl-btn-green" :disabled="!isLocalDirty || localSaving" @click="saveLocalFile">
-                    {{ localSaving ? '保存中...' : '保存' }}
+                    {{ localSaving ? t('repoDetail.committing') : t('common.save') }}
                   </button>
                 </div>
               </div>
@@ -265,7 +282,7 @@
                 <template v-if="localViewMode === 'preview'">
                   <div v-if="isLocalImage" class="image-view">
                     <img v-if="localImageDataUrl" :src="localImageDataUrl" :alt="currentLocalPath" />
-                    <p v-else class="image-loading">无法加载图片</p>
+                    <p v-else class="image-loading">{{ t('repoDetail.noImage') }}</p>
                   </div>
                   <div v-else-if="isLocalMarkdown" class="markdown-body gl-readme" v-html="renderedLocalMarkdown"></div>
                   <div v-else class="gl-code-view">
@@ -283,7 +300,10 @@
             <template v-else>
               <!-- 最新提交 -->
               <div v-if="latestCommit" class="gl-latest-commit" @click="switchTab('commits')">
-                <span class="gl-commit-avatar">{{ commitIcon(latestCommit) }}</span>
+                <span class="gl-avatar gl-commit-avatar" :class="{'has-img': latestCommit.author?.avatar_url || contributorsMap[latestCommit.author?.login]}">
+                  <img v-if="latestCommit.author?.avatar_url || contributorsMap[latestCommit.author?.login]" :src="latestCommit.author?.avatar_url || contributorsMap[latestCommit.author?.login]" :title="latestCommit.author?.login" />
+                  <span v-else class="avatar-init">{{ authorInitial(latestCommit) }}</span>
+                </span>
                 <div class="gl-latest-main">
                   <div class="gl-latest-msg">
                     <b>{{ latestCommit.commit?.author?.name }}</b>
@@ -295,7 +315,7 @@
                 </div>
                 <div class="gl-latest-right">
                   <span class="gl-sha">{{ (latestCommit.sha || '').slice(0, 8) }}</span>
-                  <button class="gl-copy" title="复制 SHA" @click.stop="copyText(latestCommit.sha)">⧉</button>
+                  <button class="gl-copy" :title="t('repoDetail.copyShaTooltip')" @click.stop="copyText(latestCommit.sha)">⧉</button>
                 </div>
               </div>
 
@@ -304,14 +324,14 @@
                 <table class="gl-file-table">
                   <thead>
                     <tr>
-                      <th class="col-name">名称</th>
-                      <th class="col-commit">最后提交</th>
-                      <th class="col-time">最后更新</th>
+                      <th class="col-name">{{ t('repoDetail.nameCol') }}</th>
+                      <th class="col-commit">{{ t('repoDetail.lastCommitCol') }}</th>
+                      <th class="col-time">{{ t('repoDetail.lastUpdateCol') }}</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr v-if="treeLoading">
-                      <td colspan="3" class="gl-empty"><span class="spinner"></span> 加载中...</td>
+                      <td colspan="3" class="gl-empty"><span class="spinner"></span> {{ t('common.loading') }}</td>
                     </tr>
                     <template v-else>
                       <tr v-if="currentDir" class="gl-row" @click="goUpDir">
@@ -327,11 +347,11 @@
                           <span v-else class="gl-muted">—</span>
                         </td>
                         <td class="gl-time-cell">
-                          {{ fileCommitOf(item.path) ? relativeTime(fileCommitOf(item.path).date) : '—' }}
+                          {{ fileCommitOf(item.path) ? relativeTime(fileCommitOf(item.path).date) : t('common.na') }}
                         </td>
                       </tr>
                       <tr v-if="!dirItems.length">
-                        <td colspan="3" class="gl-empty">此目录为空</td>
+                        <td colspan="3" class="gl-empty">{{ t('repoDetail.noDirContent') }}</td>
                       </tr>
                     </template>
                   </tbody>
@@ -350,30 +370,30 @@
             <!-- 顶部工具栏：分支切换 / 同步状态 / 拉取推送 -->
             <div class="changes-toolbar">
               <BranchDropdown v-model="selectedBranch" :branches="branchOptions" variant="light" @change="onBranchChange" />
-              <span v-if="behindCount !== null && behindCount > 0" class="changes-sync-chip behind" title="落后远端提交数">↓ {{ behindCount }}</span>
-              <span v-if="aheadCount !== null && aheadCount > 0" class="changes-sync-chip ahead" title="领先远端提交数">↑ {{ aheadCount }}</span>
+              <span v-if="behindCount !== null && behindCount > 0" class="changes-sync-chip behind" :title="t('repoDetail.fetchLogBehind', { count: behindCount })">↓ {{ behindCount }}</span>
+              <span v-if="aheadCount !== null && aheadCount > 0" class="changes-sync-chip ahead" :title="t('repoDetail.pushNewBranch')">↑ {{ aheadCount }}</span>
               <span class="changes-spacer"></span>
-              <button class="gl-btn" :disabled="fetchingLocal" @click="doLocalFetch" title="只下载远端最新信息，不修改工作区文件">{{ fetchingLocal ? '获取中...' : '🔍 获取' }}</button>
-              <button class="gl-btn" :disabled="pullingLocal" @click="doLocalPull" title="下载并合并远端到当前分支（会更新工作区，执行前确认）">{{ pullingLocal ? '拉取中...' : '⬇ 拉取' }}</button>
-              <button class="gl-btn gl-btn-primary" :disabled="pushingLocal || aheadCount === 0" @click="doLocalPush" title="确认待推送提交后再推送">{{ pushingLocal ? '推送中...' : '⬆ 推送' }}</button>
-              <button class="gl-btn" @click="refreshGitStatus">🔄 刷新</button>
-              <button class="gl-btn" @click="showCreateBranch = true">➕ 分支</button>
+              <button class="gl-btn" :disabled="fetchingLocal" @click="doLocalFetch" :title="t('repoDetail.fetchTooltip')">{{ fetchingLocal ? t('repoDetail.fetching') : '🔍 ' + t('repoDetail.fetch') }}</button>
+              <button class="gl-btn" :disabled="pullingLocal" @click="doLocalPull" :title="t('repoDetail.pullLocalTooltip')">{{ pullingLocal ? t('repoDetail.pulling') : '⬇ ' + t('common.pull') }}</button>
+              <button class="gl-btn gl-btn-primary" :disabled="pushingLocal || aheadCount === 0" @click="doLocalPush" :title="t('repoDetail.pushLocalTooltip')">{{ pushingLocal ? t('repoDetail.pushing') : '⬆ ' + t('common.push') }}</button>
+              <button class="gl-btn" @click="refreshGitStatus">{{ t('repoDetail.refreshGit') }}</button>
+              <button class="gl-btn" @click="showCreateBranch = true">{{ t('repoDetail.createBranch') }}</button>
             </div>
 
-            <div v-if="!gitAvailable" class="gl-alert">未检测到 Git 仓库或系统未安装 Git，无法展示本地改动。</div>
+            <div v-if="!gitAvailable" class="gl-alert">{{ t('repoDetail.noGitRepo') }}</div>
 
             <div class="changes-body">
               <!-- 左：文件列表（分组 + 勾选暂存） -->
               <div class="changes-file-list">
                 <template v-if="!hasLocalChanges">
-                  <div class="changes-empty">工作区干净，没有本地改动 🎉</div>
+                  <div class="changes-empty">{{ t('repoDetail.cleanWorking') }}</div>
                 </template>
                 <template v-else>
                   <!-- 已暂存 -->
                   <div v-if="stagedFiles.length" class="change-group staged-group">
                     <div class="group-header">
-                      <span class="group-title">✅ 已暂存 ({{ stagedFiles.length }})</span>
-                      <span class="group-submit-hint">待提交</span>
+                      <span class="group-title">{{ t('repoDetail.staged', { count: stagedFiles.length }) }}</span>
+                      <button class="group-unstage-all" @click="unstageAllFiles">{{ t('repoDetail.unstageAll') }}</button>
                     </div>
                     <div
                       v-for="f in stagedFiles"
@@ -386,7 +406,7 @@
                       <span class="change-badge st-staged">{{ stagedStatusIcon(f) }}</span>
                       <span class="change-path">{{ f.path }}</span>
                       <span class="change-actions">
-                        <span class="mini-btn action-unstage" title="取消暂存 (git reset HEAD)" @click.stop="unstageFile(f)">⬅</span>
+                        <span class="mini-btn action-unstage" :title="t('repoDetail.selectedUnstage')" @click.stop="unstageFile(f)">⬅</span>
                       </span>
                     </div>
                   </div>
@@ -394,8 +414,8 @@
                   <!-- 未暂存（已修改） -->
                   <div v-if="unstagedFiles.length" class="change-group unstaged-group">
                     <div class="group-header">
-                      <span class="group-title">📝 已修改 ({{ unstagedFiles.length }})</span>
-                      <button class="group-add-all" @click="stageAllFiles(unstagedFiles)">+ 全部暂存</button>
+                      <span class="group-title">{{ t('repoDetail.unstaged', { count: unstagedFiles.length }) }}</span>
+                      <button class="group-add-all" @click="stageAllFiles(unstagedFiles)">{{ t('repoDetail.stageAll') }}</button>
                     </div>
                     <div
                       v-for="f in unstagedFiles"
@@ -408,8 +428,8 @@
                       <span class="change-badge st-unstaged">{{ unstagedStatusIcon(f) }}</span>
                       <span class="change-path">{{ f.path }}</span>
                       <span class="change-actions">
-                        <span class="mini-btn action-stage" title="暂存 (git add)" @click.stop="stageFile(f)">+</span>
-                        <span class="change-revert" title="撤销改动" @click.stop="discardGitChange(f)">↩</span>
+                        <span class="mini-btn action-stage" :title="t('repoDetail.selectedStage')" @click.stop="stageFile(f)">+</span>
+                        <span class="change-revert" :title="t('repoDetail.revertChange')" @click.stop="discardGitChange(f)">↩</span>
                       </span>
                     </div>
                   </div>
@@ -417,8 +437,8 @@
                   <!-- 未跟踪 -->
                   <div v-if="untrackedFiles.length" class="change-group untracked-group">
                     <div class="group-header">
-                      <span class="group-title">❓ 未追踪 ({{ untrackedFiles.length }})</span>
-                      <button class="group-add-all" @click="stageAllFiles(untrackedFiles)">+ 全部暂存</button>
+                      <span class="group-title">{{ t('repoDetail.untracked', { count: untrackedFiles.length }) }}</span>
+                      <button class="group-add-all" @click="stageAllFiles(untrackedFiles)">{{ t('repoDetail.stageAll') }}</button>
                     </div>
                     <div
                       v-for="f in untrackedFiles"
@@ -431,7 +451,7 @@
                       <span class="change-badge st-untracked">?</span>
                       <span class="change-path">{{ f.path }}</span>
                       <span class="change-actions">
-                        <span class="mini-btn action-stage" title="暂存 (git add)" @click.stop="stageFile(f)">+</span>
+                        <span class="mini-btn action-stage" :title="t('repoDetail.selectedStage')" @click.stop="stageFile(f)">+</span>
                       </span>
                     </div>
                   </div>
@@ -441,24 +461,24 @@
               <!-- 右：内联 diff（复用 side-by-side 渲染） -->
               <div class="changes-diff-pane">
                 <template v-if="!selectedChangePath">
-                  <div class="changes-diff-empty">选择左侧文件查看差异</div>
+                  <div class="changes-diff-empty">{{ t('repoDetail.selectFileViewDiff') }}</div>
                 </template>
                 <template v-else>
                   <div class="changes-diff-head">
                     <span class="mono changes-diff-path">{{ diffPath }}</span>
                     <span class="changes-diff-mode">
-                      {{ diffMode === 'staged' ? '已暂存' : diffMode === 'unstaged' ? '已修改' : '未追踪' }}
+                      {{ diffMode === 'staged' ? t('repoDetail.stagedMode') : diffMode === 'unstaged' ? t('repoDetail.unstagedMode') : t('repoDetail.untrackedMode') }}
                     </span>
                     <span v-if="!diffLoading && !diffError" class="diff-sbs-stats">
                       <span class="stat-add">+{{ diffMeta.added }}</span>
                       <span class="stat-del">-{{ diffMeta.removed }}</span>
                     </span>
                   </div>
-                  <div v-if="diffLoading" class="panel-loading"><span class="spinner"></span> 加载 diff...</div>
-                  <div v-else-if="diffError" class="diff-error">⚠️ {{ diffError }}</div>
+                  <div v-if="diffLoading" class="panel-loading"><span class="spinner"></span> {{ t('repoDetail.loadingDiff') }}</div>
+                  <div v-else-if="diffError" class="diff-error">{{ t('repoDetail.noDiffError', { err: diffError }) }}</div>
                   <div v-else class="diff-sbs-container changes-sbs">
                     <div class="sbs-col sbs-left">
-                      <div class="sbs-col-header">HEAD ({{ diffMeta.oldLines }}行)</div>
+                      <div class="sbs-col-header">{{ t('repoDetail.headRows', { lines: diffMeta.oldLines }) }}</div>
                       <div class="sbs-lines">
                         <div v-for="(row, idx) in diffRows" :key="'CL' + idx" class="sbs-row" :class="row.leftClass">
                           <span class="sbs-line-num">{{ row.leftLine || '·' }}</span>
@@ -467,7 +487,7 @@
                       </div>
                     </div>
                     <div class="sbs-col sbs-right">
-                      <div class="sbs-col-header">当前 ({{ diffMeta.newLines }}行)</div>
+                      <div class="sbs-col-header">{{ t('repoDetail.currentRows', { lines: diffMeta.newLines }) }}</div>
                       <div class="sbs-lines">
                         <div v-for="(row, idx) in diffRows" :key="'CR' + idx" class="sbs-row" :class="row.rightClass">
                           <span class="sbs-line-num">{{ row.rightLine || '·' }}</span>
@@ -486,24 +506,24 @@
                 v-model="commitSubject"
                 class="commit-subject"
                 type="text"
-                placeholder="摘要（必填）—— 概括本次改动"
+                :placeholder="t('repoDetail.submitPlaceholder')"
                 @keyup.enter="doLocalCommit"
               />
               <textarea
                 v-model="commitBody"
                 class="commit-body"
                 rows="3"
-                placeholder="描述（可选）—— 补充改动原因与细节"
+                :placeholder="t('repoDetail.bodyPlaceholder')"
               ></textarea>
               <div class="commit-box-row">
-                <span class="commit-count">已暂存 <b>{{ stagedFiles.length }}</b> 个文件</span>
-                <button class="mini-btn" @click="generateSuggestedCommit">✨ 自动生成</button>
+                <span class="commit-count">{{ t('repoDetail.stagedFiles', { count: stagedFiles.length }) }}</span>
+                <!-- <button class="mini-btn" @click="generateSuggestedCommit">{{ t('repoDetail.autoGenerate') }}</button> -->
                 <span class="commit-spacer"></span>
                 <button
                   class="btn-primary"
                   :disabled="committing || !stagedFiles.length || !(commitSubject || '').trim()"
                   @click="doLocalCommit"
-                >{{ committing ? '提交中...' : '✅ 提交到 ' + selectedBranch }}</button>
+                >{{ committing ? t('repoDetail.submitting') : t('repoDetail.submitTo', { branch: selectedBranch }) }}</button>
               </div>
               <div v-if="commitResult" class="commit-result">{{ commitResult }}</div>
               <div v-if="pushLocalLog" class="push-log"><pre>{{ pushLocalLog }}</pre></div>
@@ -514,43 +534,46 @@
           <section v-else-if="activeTab === 'commits'" class="gl-content">
             <!-- 提交详情 -->
             <template v-if="commitDetail">
-              <button class="gl-btn gl-back-btn" @click="commitDetail = null">← 返回提交列表</button>
+              <button class="gl-btn gl-back-btn" @click="commitDetail = null">{{ t('repoDetail.backToList') }}</button>
               <div class="gl-card gl-detail-card">
                 <div class="gl-detail-head">
-                  <span class="gl-commit-avatar">{{ commitIcon(commitDetail) }}</span>
+                  <span class="gl-avatar gl-commit-avatar" :class="{'has-img': commitDetail.author?.avatar_url || contributorsMap[commitDetail.author?.login]}">
+                    <img v-if="commitDetail.author?.avatar_url || contributorsMap[commitDetail.author?.login]" :src="commitDetail.author?.avatar_url || contributorsMap[commitDetail.author?.login]" :title="commitDetail.author?.login" />
+                    <span v-else class="avatar-init">{{ authorInitial(commitDetail) }}</span>
+                  </span>
                   <div class="gl-detail-meta">
                     <div class="gl-detail-title">
-                      提交 {{ (commitDetail.sha || '').slice(0, 8) }}
-                      <span class="gl-muted">authored {{ relativeTime(commitDetail.commit?.author?.date) }}</span>
+                      {{ t('repoDetail.commitSha', { sha: (commitDetail.sha || '').slice(0, 8) }) }}
+                      <span class="gl-muted">{{ t('repoDetail.authoredTime', { time: relativeTime(commitDetail.commit?.author?.date) }) }}</span>
                     </div>
-                    <div class="gl-muted gl-small">作者: {{ commitDetail.commit?.author?.name }} &lt;{{ commitDetail.commit?.author?.email }}&gt;</div>
+                    <div class="gl-muted gl-small">{{ t('repoDetail.authorLabel') }} {{ commitDetail.commit?.author?.name }} &lt;{{ commitDetail.commit?.author?.email }}&gt;</div>
                   </div>
                   <div class="gl-detail-actions">
                     <span class="gl-sha">{{ (commitDetail.sha || '').slice(0, 8) }}</span>
-                    <button class="gl-btn" @click="browseCommitTree(commitDetail)">浏览文件</button>
-                    <button class="gl-btn" @click="openCommitOnGithub(commitDetail)">在 GitHub 打开</button>
+                    <button class="gl-btn" @click="browseCommitTree(commitDetail)">{{ t('repoDetail.browseFiles') }}</button>
+                    <button class="gl-btn" @click="openCommitOnGithub(commitDetail)">{{ t('repoDetail.openOnGithub') }}</button>
                   </div>
                 </div>
                 <h2 class="gl-detail-msg">{{ commitDetail.commit?.message }}</h2>
                 <div class="gl-parent-pill" v-if="commitDetail.parents?.length">
-                  上级 {{ (commitDetail.parents[0].sha || '').slice(0, 8) }}
+                  {{ t('repoDetail.parentSha', { sha: (commitDetail.parents[0].sha || '').slice(0, 8) }) }}
                 </div>
               </div>
 
-              <div v-if="commitFilesLoading" class="gl-loading"><span class="spinner"></span> 加载 diff...</div>
-              <div v-else-if="commitFilesError" class="gl-alert danger">⚠️ {{ commitFilesError }}</div>
+              <div v-if="commitFilesLoading" class="gl-loading"><span class="spinner"></span> {{ t('repoDetail.loadingDiff') }}</div>
+              <div v-else-if="commitFilesError" class="gl-alert danger">{{ t('repoDetail.noDiffError', { err: commitFilesError }) }}</div>
               <template v-else>
                 <div class="gl-diff-summary" v-if="commitFiles.length">
-                  <span>正在显示 {{ commitFiles.length }} 个修改的文件 · 包含</span>
-                  <span class="stat-add">{{ detailAdded }} 行增加</span>
-                  <span>和</span>
-                  <span class="stat-del">{{ detailRemoved }} 行删除</span>
+                  <span>{{ t('repoDetail.showingFiles', { count: commitFiles.length }) }}</span>
+                  <span class="stat-add">{{ detailAdded }} {{ t('repoDetail.lineAdded') }}</span>
+                  <span>{{ t('repoDetail.and') }}</span>
+                  <span class="stat-del">{{ detailRemoved }} {{ t('repoDetail.lineDeleted') }}</span>
                   <div class="gl-view-toggle">
-                    <button :class="{ active: commitDiffMode === 'inline' }" @click="commitDiffMode = 'inline'">内联</button>
-                    <button :class="{ active: commitDiffMode === 'side' }" @click="commitDiffMode = 'side'">并排</button>
+                    <button :class="{ active: commitDiffMode === 'inline' }" @click="commitDiffMode = 'inline'">{{ t('repoDetail.inline') }}</button>
+                    <button :class="{ active: commitDiffMode === 'side' }" @click="commitDiffMode = 'side'">{{ t('repoDetail.side') }}</button>
                   </div>
                 </div>
-                <div v-else class="gl-empty">此提交没有文件变更信息</div>
+                <div v-else class="gl-empty">{{ t('repoDetail.noFileChanges') }}</div>
 
                 <div v-for="f in commitFiles" :key="f.filename" class="gl-card gl-file-diff">
                   <div class="gl-file-diff-head">
@@ -561,13 +584,13 @@
                       <span class="stat-del">-{{ f.removed }}</span>
                     </span>
                     <button class="gl-btn gl-btn-sm" @click="openBlobAt(f.filename, commitDetail.sha)">
-                      浏览文件 @ {{ (commitDetail.sha || '').slice(0, 8) }}
+                      {{ t('repoDetail.browseAtSha', { sha: (commitDetail.sha || '').slice(0, 8) }) }}
                     </button>
                   </div>
-                  <div v-if="!f.patch" class="gl-muted gl-pad">二进制文件或 diff 过大，无法显示</div>
+                  <div v-if="!f.patch" class="gl-muted gl-pad">{{ t('repoDetail.binaryNoDiff') }}</div>
                   <div v-else-if="commitDiffMode === 'side'" class="diff-sbs-container gl-sbs">
                     <div class="sbs-col sbs-left">
-                      <div class="sbs-col-header">旧版本</div>
+                      <div class="sbs-col-header">{{ t('repoDetail.oldVersion') }}</div>
                       <div class="sbs-lines">
                         <div v-for="(row, idx) in f.rows" :key="'L' + idx" class="sbs-row" :class="row.leftClass">
                           <span class="sbs-line-num">{{ row.leftLine || '·' }}</span>
@@ -576,7 +599,7 @@
                       </div>
                     </div>
                     <div class="sbs-col sbs-right">
-                      <div class="sbs-col-header">新版本</div>
+                      <div class="sbs-col-header">{{ t('repoDetail.newVersion') }}</div>
                       <div class="sbs-lines">
                         <div v-for="(row, idx) in f.rows" :key="'R' + idx" class="sbs-row" :class="row.rightClass">
                           <span class="sbs-line-num">{{ row.rightLine || '·' }}</span>
@@ -599,16 +622,19 @@
 
             <!-- 提交列表 -->
             <template v-else>
-              <div v-if="commitsLoading" class="gl-loading"><span class="spinner"></span> 加载提交记录...</div>
-              <div v-else-if="!filteredCommits.length" class="gl-empty-card">暂无提交记录</div>
+              <div v-if="commitsLoading" class="gl-loading"><span class="spinner"></span> {{ t('repoDetail.loadingCommits') }}</div>
+              <div v-else-if="!filteredCommits.length" class="gl-empty-card">{{ t('repoDetail.noCommits') }}</div>
               <div v-else class="gl-commit-groups">
                 <div v-for="g in groupedCommits" :key="g.key" class="gl-commit-group">
                   <div class="gl-group-head">
                     <span class="gl-group-date">{{ g.label }}</span>
-                    <span class="gl-group-count">{{ g.items.length }} 次提交</span>
+                    <span class="gl-group-count">{{ t('repoDetail.commitCount', { count: g.items.length }) }}</span>
                   </div>
                   <div v-for="c in g.items" :key="c.sha" class="gl-commit-row" @click="openCommitDetail(c)">
-                    <span class="gl-commit-ico" :title="c.parents?.length > 1 ? '合并提交' : '提交'">{{ commitIcon(c) }}</span>
+                    <span class="gl-avatar gl-commit-ico" :class="{'has-img': c.author?.avatar_url || contributorsMap[c.author?.login]}">
+                      <img v-if="c.author?.avatar_url || contributorsMap[c.author?.login]" :src="c.author?.avatar_url || contributorsMap[c.author?.login]" :title="c.commit?.author?.name || c.author?.login" />
+                      <span v-else class="avatar-init" :title="c.parents?.length > 1 ? t('repoDetail.mergeCommitTooltip') : t('repoDetail.commitTooltip')">{{ authorInitial(c) }}</span>
+                    </span>
                     <div class="gl-commit-main">
                       <div class="gl-commit-msg">{{ firstLine(c.commit?.message) }}</div>
                       <div class="gl-commit-sub">
@@ -617,7 +643,7 @@
                     </div>
                     <div class="gl-commit-right">
                       <span class="gl-sha">{{ (c.sha || '').slice(0, 7) }}</span>
-                      <button class="gl-btn gl-btn-sm" @click.stop="browseCommitTree(c)">📄 浏览文件</button>
+                      <button class="gl-btn gl-btn-sm" @click.stop="browseCommitTree(c)">{{ t('repoDetail.browseFilesIcon') }}</button>
                     </div>
                   </div>
                 </div>
@@ -627,49 +653,49 @@
 
           <!-- ============ 分支 ============ -->
           <section v-else-if="activeTab === 'branches'" class="gl-content">
-            <div v-if="branchesLoading" class="gl-loading"><span class="spinner"></span> 加载分支...</div>
-            <div v-else-if="!branches.length" class="gl-empty-card">暂无分支</div>
+            <div v-if="branchesLoading" class="gl-loading"><span class="spinner"></span> {{ t('repoDetail.loadingBranches') }}</div>
+            <div v-else-if="!branches.length" class="gl-empty-card">{{ t('repoDetail.noBranches') }}</div>
             <div v-else class="gl-card gl-plain-card">
               <div v-for="b in branches" :key="b.name" class="gl-branch-row" :class="{ active: b.name === selectedBranch }">
                 <div class="gl-branch-info">
                   <span class="gl-branch-ico">🌿</span>
                   <span class="gl-branch-name">{{ b.name }}</span>
-                  <span v-if="b.name === selectedBranch" class="gl-pill">当前</span>
+                  <span v-if="b.name === selectedBranch" class="gl-pill">{{ t('repoDetail.current') }}</span>
                 </div>
                 <div class="gl-branch-actions">
-                  <button class="gl-btn gl-btn-sm" :disabled="b.name === selectedBranch" @click="switchToBranch(b.name)">切换</button>
+                  <button class="gl-btn gl-btn-sm" :disabled="b.name === selectedBranch" @click="switchToBranch(b.name)">{{ t('repoDetail.switchBranch') }}</button>
                   <button
                     v-if="!isLocalRepo && canManageRemote"
                     class="gl-btn gl-btn-sm danger"
                     :disabled="b.name === selectedBranch || branches.length <= 1"
                     @click="deleteBranchByName(b.name)"
-                  >删除</button>
+                  >{{ t('repoDetail.deleteBranch') }}</button>
                 </div>
               </div>
               <div v-if="isLocalRepo" class="gl-tip">
-                本地仓库分支列表取自远程 <code>origin</code>，可在这里切换查看。
-                <button class="gl-link" v-if="canManageRemote" @click="showCreateBranch = true">➕ 新建远程分支</button>
+                {{ t('repoDetail.localBranchTip') }}
+                <button class="gl-link" v-if="canManageRemote" @click="showCreateBranch = true">{{ t('repoDetail.newRemoteBranch') }}</button>
               </div>
             </div>
           </section>
 
           <!-- ============ 标签 ============ -->
           <section v-else-if="activeTab === 'tags'" class="gl-content">
-            <div v-if="tagsLoading" class="gl-loading"><span class="spinner"></span> 加载标签...</div>
-            <div v-else-if="!filteredTags.length" class="gl-empty-card">暂无标签</div>
+            <div v-if="tagsLoading" class="gl-loading"><span class="spinner"></span> {{ t('repoDetail.loadingTags') }}</div>
+            <div v-else-if="!filteredTags.length" class="gl-empty-card">{{ t('repoDetail.noTags') }}</div>
             <div v-else class="gl-tag-list">
-              <div v-for="t in filteredTags" :key="t.name" class="gl-tag-row clickable" @click="openTagDetail(t)">
+              <div v-for="tag in filteredTags" :key="tag.name" class="gl-tag-row clickable" @click="openTagDetail(tag)">
                 <span class="gl-tag-ico">🏷️</span>
                 <div class="gl-tag-main">
-                  <div class="gl-tag-name">{{ t.name }}</div>
+                  <div class="gl-tag-name">{{ tag.name }}</div>
                   <div class="gl-tag-sub">
                     <span class="gl-tag-dot">o-</span>
-                    <span class="mono">{{ (t.commit?.sha || '').slice(0, 8) }}</span>
+                    <span class="mono">{{ (tag.commit?.sha || '').slice(0, 8) }}</span>
                   </div>
                 </div>
                 <div class="gl-tag-actions">
-                  <button class="gl-icon-act" title="复制 SHA" @click.stop="copyText(t.commit?.sha)">⧉</button>
-                  <button v-if="canManageContent" class="gl-icon-act danger" title="删除标签" @click.stop="deleteTag(t)">🗑</button>
+                  <button class="gl-icon-act" :title="t('repoDetail.copySha')" @click.stop="copyText(tag.commit?.sha)">⧉</button>
+                  <button v-if="canManageContent" class="gl-icon-act danger" :title="t('repoDetail.deleteTagTooltip')" @click.stop="deleteTag(tag)">🗑</button>
                 </div>
               </div>
             </div>
@@ -677,27 +703,27 @@
 
           <!-- ============ 发布（Releases） ============ -->
           <section v-else-if="activeTab === 'releases'" class="gl-content">
-            <div v-if="releasesLoading" class="gl-loading"><span class="spinner"></span> 加载发布...</div>
-            <div v-else-if="!releases.length" class="gl-empty-card">暂无发布</div>
+            <div v-if="releasesLoading" class="gl-loading"><span class="spinner"></span> {{ t('repoDetail.loadingReleases') }}</div>
+            <div v-else-if="!releases.length" class="gl-empty-card">{{ t('repoDetail.noReleases') }}</div>
             <div v-else class="gl-tag-list">
               <div v-for="r in releases" :key="r.id" class="gl-tag-row clickable" @click="openReleaseDetail(r)">
                 <span class="gl-tag-ico">🚀</span>
                 <div class="gl-tag-main">
                   <div class="gl-release-title">
                     <span class="gl-tag-name">{{ r.name || r.tag_name }}</span>
-                    <span v-if="r.draft" class="gl-badge">草稿</span>
-                    <span v-else-if="r.prerelease" class="gl-badge warn">预发布</span>
+                    <span v-if="r.draft" class="gl-badge">{{ t('repoDetail.draft') }}</span>
+                    <span v-else-if="r.prerelease" class="gl-badge warn">{{ t('repoDetail.prerelease') }}</span>
                   </div>
                   <div class="gl-tag-sub">
                     <span class="gl-tag-dot">🏷️</span>
                     <span class="mono">{{ r.tag_name }}</span>
-                    <template v-if="r.published_at"> · {{ formatDate(r.published_at) }}发布</template>
+                    <template v-if="r.published_at"> · {{ formatDate(r.published_at) }}{{ t('repoDetail.published') }}</template>
                   </div>
-                  <div v-if="releaseSummary(r.body)" class="gl-release-body">{{ releaseSummary(r.body) }}</div>
+                  <div v-if="r.body" class="gl-release-body markdown-body" v-html="marked.parse(r.body)"></div>
                 </div>
                 <div class="gl-tag-actions">
-                  <button class="gl-icon-act" title="在 GitHub 打开" @click.stop="openReleasePage(r)">🔗</button>
-                  <button v-if="canManageContent" class="gl-icon-act danger" title="删除发布" @click.stop="deleteRelease(r)">🗑</button>
+                  <button class="gl-icon-act" :title="t('repoDetail.openReleaseTooltip')" @click.stop="openReleasePage(r)">🔗</button>
+                  <button v-if="canManageContent" class="gl-icon-act danger" :title="t('repoDetail.deleteReleaseTooltip')" @click.stop="deleteRelease(r)">🗑</button>
                 </div>
               </div>
             </div>
@@ -705,22 +731,22 @@
 
           <!-- ============ 贡献者 ============ -->
           <section v-else-if="activeTab === 'contributors'" class="gl-content">
-            <div v-if="contributorsLoading" class="gl-loading"><span class="spinner"></span> 加载贡献者...</div>
-            <div v-else-if="!contributors.length" class="gl-empty-card">暂无贡献者数据</div>
+            <div v-if="contributorsLoading" class="gl-loading"><span class="spinner"></span> {{ t('repoDetail.loadingContributors') }}</div>
+            <div v-else-if="!contributors.length" class="gl-empty-card">{{ t('repoDetail.noContributors') }}</div>
             <div v-else class="gl-card gl-plain-card">
               <div v-for="u in contributors" :key="u.id || u.login" class="gl-contributor-row">
                 <img v-if="u.avatar_url" :src="u.avatar_url" class="gl-contributor-avatar" />
                 <span v-else class="gl-contributor-avatar">{{ (u.login || '?').slice(0, 1).toUpperCase() }}</span>
                 <span class="gl-contributor-name">{{ u.login }}</span>
-                <span class="gl-contributor-count">{{ u.contributions }} 次提交</span>
+                <span class="gl-contributor-count">{{ t('repoDetail.contributorsCountText', { count: u.contributions }) }}</span>
               </div>
             </div>
           </section>
 
           <!-- ============ 活动 ============ -->
           <section v-else-if="activeTab === 'activity'" class="gl-content">
-            <div v-if="activityLoading" class="gl-loading"><span class="spinner"></span> 加载活动...</div>
-            <div v-else-if="!activity.length" class="gl-empty-card">暂无活动记录</div>
+            <div v-if="activityLoading" class="gl-loading"><span class="spinner"></span> {{ t('repoDetail.loadingActivity') }}</div>
+            <div v-else-if="!activity.length" class="gl-empty-card">{{ t('repoDetail.noActivity') }}</div>
             <div v-else class="gl-card gl-plain-card">
               <div
                 v-for="e in activity"
@@ -743,12 +769,12 @@
             <div class="gl-card gl-placeholder">
               <div class="gl-ph-icon">{{ pageIcon }}</div>
               <h3>{{ pageTitle }}</h3>
-              <p class="gl-muted">该功能暂未实现，后续版本会逐步对齐 GitLab。</p>
+              <p class="gl-muted">{{ t('repoDetail.notImplemented') }}</p>
               <button
                 v-if="['issues', 'merges', 'wiki', 'snippets', 'ci', 'settings', 'network', 'graphs'].includes(activeTab)"
                 class="gl-btn"
                 @click="openGithubPage(activeTab)"
-              >🔗 在 GitHub 打开</button>
+              >{{ t('repoDetail.openOnGithub') }}</button>
             </div>
           </section>
         </div>
@@ -760,8 +786,8 @@
     <!-- 查找文件 -->
     <div v-if="showFileFinder" class="modal-mask" @click.self="showFileFinder = false">
       <div class="modal gl-finder-modal">
-        <h3>🔍 查找文件</h3>
-        <input v-model="fileQuery" class="gl-finder-input" placeholder="输入文件名或路径进行过滤…" autofocus />
+        <h3>{{ t('repoDetail.findFileTitle') }}</h3>
+        <input v-model="fileQuery" class="gl-finder-input" :placeholder="t('repoDetail.findFilePlaceholder')" autofocus />
         <div class="gl-finder-list">
           <div
             v-for="f in fileQueryResults"
@@ -770,11 +796,11 @@
             @click="jumpToFile(f)"
           ><span class="gl-fico">{{ fileIcon(f.name) }}</span>{{ f.path }}</div>
           <div v-if="!fileQueryResults.length" class="gl-empty">
-            {{ fileQuery.trim() ? '无匹配文件' : '输入关键字开始查找' }}
+            {{ fileQuery.trim() ? t('repoDetail.noMatchFile') : t('repoDetail.typeToFind') }}
           </div>
         </div>
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showFileFinder = false">关闭</button>
+          <button class="btn-secondary" @click="showFileFinder = false">{{ t('common.close') }}</button>
         </div>
       </div>
     </div>
@@ -782,32 +808,29 @@
     <!-- 关联远程仓库 -->
     <div v-if="showLinkPanel" class="modal-mask" @click.self="showLinkPanel = false">
       <div class="modal">
-        <h3>🔗 关联 GitHub 远程仓库</h3>
-        <p class="modal-desc">
-          本地目录本身不带远程地址。填写它对应的 GitHub 仓库后，才能<b>拉取</b>和<b>推送</b>；<br>
-          提交仍然是把编辑内容保存到本地磁盘。
-        </p>
+        <h3>{{ t('repoDetail.linkModalTitle') }}</h3>
+        <p class="modal-desc" v-html="t('repoDetail.linkModalDesc')"></p>
         <div class="pull-form">
-          <label>远程仓库（owner/repo）</label>
+          <label>{{ t('repoDetail.linkRemoteRepo') }}</label>
           <input
             v-model="linkRepoInput"
             list="link-repo-options"
-            placeholder="从下拉选择，或直接输入，例如 octocat/Hello-World"
+            :placeholder="t('repoDetail.linkRemoteRepoPlaceholder')"
             @change="onLinkRepoPicked"
           />
           <datalist id="link-repo-options">
             <option v-for="r in linkRepoOptions" :key="r.full_name" :value="r.full_name"></option>
           </datalist>
-          <p v-if="linkRepoLoading" class="modal-tip">正在读取你的仓库列表...</p>
-          <p v-else-if="linkRepoOptions.length" class="modal-tip">可从下拉选择（共 {{ linkRepoOptions.length }} 个），也可直接手动输入。</p>
-          <p v-else class="modal-tip">未读取到仓库列表，可直接手动输入。</p>
-          <label>默认分支</label>
-          <input v-model="linkBranchInput" placeholder="main" />
-          <p class="modal-tip">需要该 Token 拥有此仓库的 <code>Contents: Read and write</code> 权限。</p>
+          <p v-if="linkRepoLoading" class="modal-tip">{{ t('repoDetail.readingRepos') }}</p>
+          <p v-else-if="linkRepoOptions.length" class="modal-tip">{{ t('repoDetail.selectOrManual', { count: linkRepoOptions.length }) }}</p>
+          <p v-else class="modal-tip">{{ t('repoDetail.noRepoList') }}</p>
+          <label>{{ t('repoDetail.defaultBranch') }}</label>
+          <input v-model="linkBranchInput" :placeholder="t('repoDetail.defaultBranchPlaceholder')" />
+          <p class="modal-tip">{{ t('repoDetail.needPermission') }}</p>
         </div>
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showLinkPanel = false">取消</button>
-          <button class="btn-primary" @click="linkRemote">保存关联</button>
+          <button class="btn-secondary" @click="showLinkPanel = false">{{ t('common.cancel') }}</button>
+          <button class="btn-primary" @click="linkRemote">{{ t('repoDetail.saveLink') }}</button>
         </div>
       </div>
     </div>
@@ -815,22 +838,22 @@
     <!-- 拉取向导 -->
     <div v-if="showPullPanel" class="modal-mask" @click.self="showPullPanel = false">
       <div class="modal">
-        <h3>⬇ 下载并初始化本地仓库</h3>
-        <p class="modal-desc">下载该分支的 zip 快照并解压，随后自动初始化 Git 仓库、关联远程分支，并加入「本地仓库」列表。<br>选择目标目录：</p>
+        <h3>{{ t('repoDetail.pullModalTitle') }}</h3>
+        <p class="modal-desc">{{ t('repoDetail.pullModalDesc') }}</p>
         <div class="pull-form">
-          <label>远程仓库</label>
+          <label>{{ t('repoDetail.remoteRepo') }}</label>
           <div class="static-line">{{ repo.owner?.login }}/{{ repo.name }} @ {{ selectedBranch }}</div>
-          <label>目标目录</label>
+          <label>{{ t('repoDetail.targetDir') }}</label>
           <div class="dir-picker">
-            <input :value="pullTargetDir || '(请选择)'" readonly />
-            <button class="btn-browse" @click="choosePullDir">浏览...</button>
+            <input :value="pullTargetDir || t('repoDetail.pullDirPlaceholder')" readonly />
+            <button class="btn-browse" @click="choosePullDir">{{ t('repoDetail.pullBrowse') }}</button>
           </div>
-          <p v-if="pullTargetDir" class="pull-preview">将解压到：<code>{{ pullTargetDir }}</code></p>
+          <p v-if="pullTargetDir" class="pull-preview">{{ t('repoDetail.willExtract', { dir: pullTargetDir }) }}</p>
         </div>
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showPullPanel = false">取消</button>
+          <button class="btn-secondary" @click="showPullPanel = false">{{ t('common.cancel') }}</button>
           <button class="btn-primary" :disabled="!pullTargetDir || pulling" @click="doPull">
-            {{ pulling ? '下载中...' : '开始下载' }}
+            {{ pulling ? t('repoDetail.downloading') : t('repoDetail.startDownload') }}
           </button>
         </div>
       </div>
@@ -839,11 +862,11 @@
     <!-- 文件历史 -->
     <div v-if="showFileHistory" class="modal-mask" @click.self="showFileHistory = false">
       <div class="modal file-history-modal">
-        <h3>🕘 文件历史</h3>
+        <h3>{{ t('repoDetail.fileHistoryTitle') }}</h3>
         <p class="modal-desc"><code>{{ fileHistoryTarget }}</code></p>
         <div class="fh-list">
-          <div v-if="fileHistoryLoading" class="fh-empty"><span class="spinner"></span> 加载中...</div>
-          <div v-else-if="!fileHistoryItems.length" class="fh-empty">该文件暂无提交历史</div>
+          <div v-if="fileHistoryLoading" class="fh-empty"><span class="spinner"></span> {{ t('common.loading') }}</div>
+          <div v-else-if="!fileHistoryItems.length" class="fh-empty">{{ t('repoDetail.fileHistoryEmpty') }}</div>
           <div v-for="c in fileHistoryItems" :key="c.sha" class="fh-item">
             <span class="fh-sha">{{ c.sha.slice(0, 7) }}</span>
             <div class="fh-main">
@@ -853,7 +876,7 @@
           </div>
         </div>
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showFileHistory = false">关闭</button>
+          <button class="btn-secondary" @click="showFileHistory = false">{{ t('common.close') }}</button>
         </div>
       </div>
     </div>
@@ -861,14 +884,11 @@
     <!-- 推送面板 -->
     <div v-if="showPushPanel" class="modal-mask" @click.self="showPushPanel = false">
       <div class="modal push-modal">
-        <h3>🚀 提交并推送到远程</h3>
-        <p class="modal-desc">
-          检测到 <strong>{{ pendingFiles.length }}</strong> 个已暂存文件，
-          勾选需要推送的并填写提交信息。
-        </p>
+        <h3>{{ t('repoDetail.pushModalTitle') }}</h3>
+        <p class="modal-desc" v-html="t('repoDetail.pushModalDesc', { count: pendingFiles.length })"></p>
 
         <div v-if="headInfo" class="head-info">
-          <span class="hi-label">🔗 基于:</span>
+          <span class="hi-label">{{ t('repoDetail.basedOn') }}</span>
           <span class="hi-sha mono">{{ headInfo.sha.slice(0, 7) }}</span>
           <span class="hi-msg">{{ headInfo.message }}</span>
         </div>
@@ -878,7 +898,7 @@
             <input
               v-model="commitSubject"
               class="commit-subject"
-              placeholder="简短描述这次改动（必填）"
+              :placeholder="t('repoDetail.subjectPlaceholder')"
               maxlength="72"
               @keydown.ctrl.enter="doPush"
             />
@@ -887,19 +907,19 @@
           <textarea
             v-model="commitBody"
             class="commit-body"
-            placeholder="详细说明（可选）\n- 为什么做这个改动？\n- 怎么实现的？\n- 影响哪些模块？"
+            :placeholder="t('repoDetail.bodyPlaceholder')"
             rows="5"
           ></textarea>
-          <button class="btn-suggest" @click="generateSuggestedCommit">✨ 自动生成建议信息</button>
+          <!-- <button class="btn-suggest" @click="generateSuggestedCommit">{{ t('repoDetail.autoGenerateSuggestion') }}</button> -->
         </div>
 
         <div class="changed-files">
           <div class="cf-header">
             <label class="cf-select-all">
               <input type="checkbox" :checked="pushFiles.length === pendingFiles.length" @change="toggleSelectAll($event)" />
-              全选
+              {{ t('repoDetail.selectAll') }}
             </label>
-            <span class="cf-summary">已选 <strong>{{ pushFiles.length }}</strong> / {{ pendingFiles.length }}</span>
+            <span class="cf-summary" v-html="t('repoDetail.selectedCount', { selected: pushFiles.length, total: pendingFiles.length })"></span>
           </div>
           <div
             v-for="f in pendingFiles"
@@ -914,24 +934,24 @@
             </label>
             <button
               class="ci-diff"
-              title="查看这个文件的 Diff"
+              :title="t('repoDetail.diffLabel')"
               :disabled="f.status === 'D' || f.changeType === 'D'"
               @click="openDiffForFileInPush(f.path)"
-            >📋 Diff</button>
+            >{{ t('repoDetail.diffLabel') }}</button>
           </div>
-          <div v-if="!pendingFiles.length" class="empty-tip">无已暂存文件 — 先把改动加入暂存区</div>
+          <div v-if="!pendingFiles.length" class="empty-tip">{{ t('repoDetail.noStagedFiles') }}</div>
         </div>
 
-        <div v-if="pushError" class="push-error">⚠️ {{ pushError }}</div>
+        <div v-if="pushError" class="push-error">{{ t('repoDetail.noDiffError', { err: pushError }) }}</div>
 
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showPushPanel = false">取消</button>
+          <button class="btn-secondary" @click="showPushPanel = false">{{ t('common.cancel') }}</button>
           <button
             class="btn-primary"
             :disabled="pushFiles.length === 0 || !(commitSubject || '').trim() || pushing"
             @click="doPush"
           >
-            {{ pushing ? '推送中...' : `🚀 推送到 origin/${selectedBranch} (${pushFiles.length})` }}
+            {{ pushing ? t('repoDetail.pushing') : t('repoDetail.confirmPush', { branch: selectedBranch, count: pushFiles.length }) }}
           </button>
         </div>
 
@@ -943,20 +963,20 @@
     <div v-if="diffShow" class="modal-mask" @click.self="diffShow = false">
       <div class="modal large diff-sbs-modal">
         <h3 class="diff-sbs-title">
-          📝 Side-by-Side Diff: <span class="mono">{{ diffPath }}</span>
+          {{ t('repoDetail.diffLabel') }} <span class="mono">{{ diffPath }}</span>
           <span class="diff-sbs-mode">
-            {{ diffMode === 'staged' ? '已暂存' : diffMode === 'unstaged' ? '已修改' : '未追踪' }}
+            {{ diffMode === 'staged' ? t('repoDetail.stagedMode') : diffMode === 'unstaged' ? t('repoDetail.unstagedMode') : t('repoDetail.untrackedMode') }}
           </span>
           <span class="diff-sbs-stats">
             <span class="stat-add">+{{ diffMeta.added }}</span>
             <span class="stat-del">-{{ diffMeta.removed }}</span>
           </span>
         </h3>
-        <div v-if="diffLoading" class="panel-loading"><span class="spinner"></span> 加载 diff...</div>
-        <div v-else-if="diffError" class="diff-error">⚠️ {{ diffError }}</div>
+        <div v-if="diffLoading" class="panel-loading"><span class="spinner"></span> {{ t('repoDetail.loadingDiff') }}</div>
+        <div v-else-if="diffError" class="diff-error">{{ t('repoDetail.noDiffError', { err: diffError }) }}</div>
         <div v-else class="diff-sbs-container">
           <div class="sbs-col sbs-left">
-            <div class="sbs-col-header">HEAD ({{ diffMeta.oldLines }}行)</div>
+            <div class="sbs-col-header">{{ t('repoDetail.headRows', { lines: diffMeta.oldLines }) }}</div>
             <div class="sbs-lines">
               <div
                 v-for="(row, idx) in diffRows"
@@ -970,7 +990,7 @@
             </div>
           </div>
           <div class="sbs-col sbs-right">
-            <div class="sbs-col-header">当前 ({{ diffMeta.newLines }}行)</div>
+            <div class="sbs-col-header">{{ t('repoDetail.currentRows', { lines: diffMeta.newLines }) }}</div>
             <div class="sbs-lines">
               <div
                 v-for="(row, idx) in diffRows"
@@ -985,10 +1005,10 @@
           </div>
         </div>
         <div class="modal-actions">
-          <button class="btn-secondary" @click="diffShow = false">关闭</button>
-          <button class="btn-secondary" @click="openLocalFile(diffPath); diffShow = false">打开文件</button>
-          <button class="btn-primary" v-if="diffMode !== 'untracked'" @click="diffShow = false; openPushPanel()">🚀 去推送</button>
-          <button class="btn-primary" v-else @click="diffShow = false; stageFile({ path: diffPath })">✅ 暂存这个文件</button>
+          <button class="btn-secondary" @click="diffShow = false">{{ t('common.close') }}</button>
+          <button class="btn-secondary" @click="openLocalFile(diffPath); diffShow = false">{{ t('repoDetail.openFile') }}</button>
+          <button class="btn-primary" v-if="diffMode !== 'untracked'" @click="diffShow = false; openPushPanel()">{{ t('repoDetail.goPush') }}</button>
+          <button class="btn-primary" v-else @click="diffShow = false; stageFile({ path: diffPath })">{{ t('repoDetail.stageThisFile') }}</button>
         </div>
       </div>
     </div>
@@ -996,17 +1016,17 @@
     <!-- 新建分支 -->
     <div v-if="showCreateBranch" class="modal-mask" @click.self="showCreateBranch = false">
       <div class="modal small">
-        <h3>➕ 新建分支</h3>
-        <label>新分支名</label>
+        <h3>{{ t('repoDetail.createNewBranch') }}</h3>
+        <label>{{ t('repoDetail.newBranchLabel') }}</label>
         <input v-model="newBranchName" placeholder="feature/my-branch" />
-        <label>基于</label>
+        <label>{{ t('repoDetail.basedOnLabel') }}</label>
         <select v-model="sourceBranch">
           <option v-for="b in branches" :key="b.name" :value="b.name">{{ b.name }}</option>
         </select>
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showCreateBranch = false">取消</button>
+          <button class="btn-secondary" @click="showCreateBranch = false">{{ t('common.cancel') }}</button>
           <button class="btn-primary" :disabled="!newBranchName.trim() || creating" @click="createBranch">
-            {{ creating ? '创建中...' : '创建并切换' }}
+            {{ creating ? t('repoDetail.creating') : t('repoDetail.createAndSwitch') }}
           </button>
         </div>
       </div>
@@ -1015,56 +1035,54 @@
     <!-- 删除分支 -->
     <div v-if="showDeleteBranch" class="modal-mask" @click.self="showDeleteBranch = false">
       <div class="modal small">
-        <h3>🗑️ 删除分支 {{ selectedBranch }}</h3>
-        <p class="modal-desc">此操作不可恢复。确认删除远程分支 <code>{{ selectedBranch }}</code>？</p>
+        <h3>{{ t('repoDetail.deleteConfirm', { branch: selectedBranch }) }}</h3>
+        <p class="modal-desc">{{ t('repoDetail.branchDeleteConfirm', { branch: selectedBranch }) }}</p>
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showDeleteBranch = false">取消</button>
+          <button class="btn-secondary" @click="showDeleteBranch = false">{{ t('common.cancel') }}</button>
           <button class="btn-danger" :disabled="deleting" @click="deleteBranch">
-            {{ deleting ? '删除中...' : '确认删除' }}
+            {{ deleting ? t('repoDetail.deleting') : t('repoDetail.confirmDeleteLabel') }}
           </button>
         </div>
       </div>
     </div>
 
-    <!-- 拉取更新（类似 WebStorm Update Project） -->
+    <!-- 拉取更新 -->
     <div v-if="showPullDialog" class="modal-mask" @click.self="showPullDialog = false">
       <div class="modal pull-update-modal">
-        <h3>🔄 拉取更新</h3>
+        <h3>{{ t('repoDetail.pullTitle') }}</h3>
         <p class="modal-desc">
-          分支 <code>{{ selectedBranch }}</code>
-          <template v-if="behindCount !== null"> · 落后远端 {{ behindCount }} 个提交</template>
-          <template v-if="aheadCount"> · 领先远端 {{ aheadCount }} 个提交</template>
+          {{ t('repoDetail.branchLabelShort') }} <code>{{ selectedBranch }}</code>
+          <template v-if="behindCount !== null"> · {{ t('repoDetail.fetchLogBehind', { count: behindCount }) }}</template>
+          <template v-if="aheadCount"> · {{ t('repoDetail.pushedCountNormal', { count: aheadCount }) }}</template>
         </p>
 
         <label class="pull-option">
           <input v-model="pullStrategy" type="radio" value="merge" />
           <span>
-            <b>合并传入的改动到当前分支</b>
-            <em>保留分叉历史，生成一个合并提交（git pull）</em>
+            <b>{{ t('repoDetail.pullMergeOption') }}</b>
+            <em>{{ t('repoDetail.pullMergeDesc') }}</em>
           </span>
         </label>
         <label class="pull-option">
           <input v-model="pullStrategy" type="radio" value="rebase" />
           <span>
-            <b>把当前分支变基到传入改动之上</b>
-            <em>历史保持线性，会重写本地未推送提交（git pull --rebase）</em>
+            <b>{{ t('repoDetail.pullRebaseOption') }}</b>
+            <em>{{ t('repoDetail.pullRebaseDesc') }}</em>
           </span>
         </label>
 
-        <p v-if="hasLocalChanges" class="pull-warn">
-          ⚠️ 当前有 {{ gitChanges.length }} 个未提交改动；若与远端修改同一文件，可能产生冲突需手动解决。
-        </p>
-        <p class="modal-desc">不会丢弃未提交改动，也不会删除本地提交。</p>
+        <p v-if="hasLocalChanges" class="pull-warn">{{ t('repoDetail.pullWarn', { count: gitChanges.length }) }}</p>
+        <p class="modal-desc">{{ t('repoDetail.pullWarnNoChanges') }}</p>
 
         <label class="pull-dontask">
           <input v-model="pullDontAsk" type="checkbox" />
-          不再询问（记住本次选择）
+          {{ t('repoDetail.pullDontAsk') }}
         </label>
 
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showPullDialog = false">取消</button>
+          <button class="btn-secondary" @click="showPullDialog = false">{{ t('common.cancel') }}</button>
           <button class="btn-primary" :disabled="pullingLocal" @click="confirmLocalPull">
-            {{ pullingLocal ? '拉取中...' : '确定' }}
+            {{ pullingLocal ? t('repoDetail.pulling') : t('common.ok') }}
           </button>
         </div>
       </div>
@@ -1073,9 +1091,9 @@
     <!-- 提交确认 -->
     <div v-if="showCommitDialog" class="modal-mask" @click.self="showCommitDialog = false">
       <div class="modal small">
-        <h3>✅ 确认提交</h3>
+        <h3>{{ t('repoDetail.confirmCommitTitle') }}</h3>
         <p class="modal-desc">
-          将向分支 <code>{{ selectedBranch }}</code> 提交 <b>{{ stagedFiles.length }}</b> 个已暂存文件。
+          {{ t('repoDetail.submitTo', { branch: selectedBranch }) }} ({{ stagedFiles.length }})
         </p>
         <div class="commit-confirm-subject">{{ commitSubject }}</div>
         <pre v-if="commitBody" class="commit-confirm-body">{{ commitBody }}</pre>
@@ -1085,30 +1103,30 @@
             <span class="change-path">{{ f.path }}</span>
           </div>
         </div>
-        <p class="modal-desc">提交后可用顶部「⬆ 推送」同步到远端。</p>
+        <p class="modal-desc">{{ t('repoDetail.confirmCommitAfterPush') }}</p>
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showCommitDialog = false">再看看</button>
+          <button class="btn-secondary" @click="showCommitDialog = false">{{ t('repoDetail.reviewFirst') }}</button>
           <button class="btn-primary" :disabled="committing" @click="confirmLocalCommit">
-            {{ committing ? '提交中...' : '确认提交' }}
+            {{ committing ? t('repoDetail.committing') : t('repoDetail.confirmLabel') }}
           </button>
         </div>
       </div>
     </div>
 
-    <!-- 推送确认：列出待推送提交（类似 WebStorm Push Commits） -->
+    <!-- 推送确认 -->
     <div v-if="showPushDialog" class="modal-mask" @click.self="showPushDialog = false">
       <div class="modal push-dialog">
-        <h3>⬆ 推送提交到 {{ selectedBranch }}</h3>
+        <h3>{{ t('repoDetail.pushTitleLocal', { branch: selectedBranch }) }}</h3>
         <div class="push-branch-line">
           <code>{{ selectedBranch }}</code>
           <span class="push-arrow">→</span>
           <code>origin : {{ selectedBranch }}</code>
-          <span v-if="!unpushedHasUpstream" class="push-new-tag">新分支</span>
+          <span v-if="!unpushedHasUpstream" class="push-new-tag">{{ t('repoDetail.pushNewBranch') }}</span>
         </div>
 
-        <div v-if="unpushedLoading" class="panel-loading"><span class="spinner"></span> 读取待推送提交...</div>
-        <div v-else-if="unpushedError" class="diff-error">⚠️ {{ unpushedError }}</div>
-        <div v-else-if="!unpushedCommits.length" class="push-empty">没有待推送的提交</div>
+        <div v-if="unpushedLoading" class="panel-loading"><span class="spinner"></span> {{ t('repoDetail.fetchingUnpushed') }}</div>
+        <div v-else-if="unpushedError" class="diff-error">{{ t('repoDetail.noDiffError', { err: unpushedError }) }}</div>
+        <div v-else-if="!unpushedCommits.length" class="push-empty">{{ t('repoDetail.noUnpushedCommits') }}</div>
         <div v-else class="push-commit-list">
           <div v-for="c in unpushedCommits" :key="c.sha" class="push-commit-row">
             <span class="push-commit-sha">{{ (c.sha || '').slice(0, 7) }}</span>
@@ -1119,16 +1137,14 @@
           </div>
         </div>
 
-        <p class="modal-desc">
-          共 <b>{{ unpushedCommits.length }}</b> 个提交待推送<template v-if="!unpushedHasUpstream">（远端尚无该分支，将新建并推送）</template>。
-        </p>
+        <p class="modal-desc" v-html="unpushedHasUpstream ? t('repoDetail.unpushedCountNormal', { count: unpushedCommits.length }) : t('repoDetail.unpushedCount', { count: unpushedCommits.length })"></p>
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showPushDialog = false">取消</button>
+          <button class="btn-secondary" @click="showPushDialog = false">{{ t('common.cancel') }}</button>
           <button
             class="btn-primary"
             :disabled="pushingLocal || unpushedLoading || !unpushedCommits.length"
             @click="confirmLocalPush"
-          >{{ pushingLocal ? '推送中...' : '推送 (' + unpushedCommits.length + ')' }}</button>
+          >{{ pushingLocal ? t('repoDetail.pushing') : t('repoDetail.confirmPush', { branch: selectedBranch, count: unpushedCommits.length }) }}</button>
         </div>
       </div>
     </div>
@@ -1136,18 +1152,18 @@
     <!-- 新建标签 -->
     <div v-if="showCreateTag" class="modal-mask" @click.self="showCreateTag = false">
       <div class="modal small">
-        <h3>🏷️ 新建标签</h3>
-        <p class="modal-desc">标签会创建在所选分支的最新提交上。</p>
-        <label>标签名</label>
-        <input v-model="newTagName" placeholder="例如 v1.0.0" />
-        <label>基于分支</label>
+        <h3>{{ t('repoDetail.newTagBtn') }}</h3>
+        <p class="modal-desc">{{ t('repoDetail.newTagDesc') }}</p>
+        <label>{{ t('repoDetail.nameCol') }}</label>
+        <input v-model="newTagName" :placeholder="t('repoDetail.forExampleV1')" />
+        <label>{{ t('repoDetail.basedOnLabel') }}</label>
         <select v-model="newTagRef">
           <option v-for="b in branches" :key="b.name" :value="b.name">{{ b.name }}</option>
         </select>
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showCreateTag = false">取消</button>
+          <button class="btn-secondary" @click="showCreateTag = false">{{ t('common.cancel') }}</button>
           <button class="btn-primary" :disabled="!newTagName.trim() || creatingTag" @click="createTag">
-            {{ creatingTag ? '创建中...' : '创建标签' }}
+            {{ creatingTag ? t('repoDetail.creating') : t('common.ok') }}
           </button>
         </div>
       </div>
@@ -1156,19 +1172,19 @@
     <!-- 新建发布 -->
     <div v-if="showCreateRelease" class="modal-mask" @click.self="showCreateRelease = false">
       <div class="modal">
-        <h3>🚀 新建发布</h3>
-        <p class="modal-desc">基于标签创建 Release；若标签不存在，GitHub 会在默认分支的最新提交上自动创建。</p>
-        <label>标签名</label>
-        <input v-model="newReleaseTag" placeholder="例如 v1.0.0" />
-        <label>发布标题（可选）</label>
-        <input v-model="newReleaseName" placeholder="默认与标签名相同" />
-        <label>发布说明（可选，支持 Markdown）</label>
-        <textarea v-model="newReleaseBody" rows="6" placeholder="本次更新内容..."></textarea>
-        <label class="modal-check"><input type="checkbox" v-model="newReleasePre" /> 标记为预发布</label>
+        <h3>{{ t('repoDetail.newReleaseBtn') }}</h3>
+        <p class="modal-desc">{{ t('repoDetail.newReleaseDesc') }}</p>
+        <label>{{ t('repoDetail.nameCol') }}</label>
+        <input v-model="newReleaseTag" :placeholder="t('repoDetail.forExampleV1')" />
+        <label>{{ t('repoDetail.newReleaseLabel') }}</label>
+        <input v-model="newReleaseName" :placeholder="t('repoDetail.newReleasePlaceholder')" />
+        <label>{{ t('repoDetail.bodyPlaceholder') }}</label>
+        <textarea v-model="newReleaseBody" rows="6" :placeholder="t('repoDetail.newReleaseNoteBody')"></textarea>
+        <label class="modal-check"><input type="checkbox" v-model="newReleasePre" /> {{ t('repoDetail.markAsPrerelease') }}</label>
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showCreateRelease = false">取消</button>
+          <button class="btn-secondary" @click="showCreateRelease = false">{{ t('common.cancel') }}</button>
           <button class="btn-primary" :disabled="!newReleaseTag.trim() || creatingRelease" @click="createRelease">
-            {{ creatingRelease ? '发布中...' : '创建发布' }}
+            {{ creatingRelease ? t('common.loading') : t('common.ok') }}
           </button>
         </div>
       </div>
@@ -1177,16 +1193,16 @@
     <!-- 合并分支 -->
     <div v-if="showMerge" class="modal-mask" @click.self="showMerge = false">
       <div class="modal small">
-        <h3>🔀 合并分支</h3>
-        <p class="modal-desc">将指定分支合并到当前分支 <code>{{ selectedBranch }}</code></p>
-        <label>源分支</label>
+        <h3>{{ t('repoDetail.mergeTitle') }}</h3>
+        <p class="modal-desc" v-html="t('repoDetail.mergeDesc', { branch: selectedBranch })"></p>
+        <label>{{ t('repoDetail.sourceBranch') }}</label>
         <select v-model="mergeSource">
           <option v-for="b in branches.filter(x => x.name !== selectedBranch)" :key="b.name" :value="b.name">{{ b.name }}</option>
         </select>
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showMerge = false">取消</button>
+          <button class="btn-secondary" @click="showMerge = false">{{ t('common.cancel') }}</button>
           <button class="btn-primary" :disabled="!mergeSource || merging" @click="doMerge">
-            {{ merging ? '合并中...' : '开始合并' }}
+            {{ merging ? t('repoDetail.mergeCreating') : t('common.ok') }}
           </button>
         </div>
       </div>
@@ -1197,31 +1213,31 @@
       <div class="modal detail-modal">
         <!-- 发布详情 -->
         <template v-if="detailItem.kind === 'release'">
-          <h3>🚀 {{ detailItem.data.name || detailItem.data.tag_name }}</h3>
+          <h3>{{ detailItem.data.name || detailItem.data.tag_name }}</h3>
           <div class="detail-meta">
             <span>🏷️ <span class="mono">{{ detailItem.data.tag_name }}</span></span>
-            <span v-if="detailItem.data.draft" class="gl-badge">草稿</span>
-            <span v-else-if="detailItem.data.prerelease" class="gl-badge warn">预发布</span>
-            <span v-if="detailItem.data.published_at">发布于 {{ formatDateTime(detailItem.data.published_at) }}</span>
-            <span v-if="detailItem.data.author?.login">作者 {{ detailItem.data.author.login }}</span>
+            <span v-if="detailItem.data.draft" class="gl-badge">{{ t('repoDetail.draft') }}</span>
+            <span v-else-if="detailItem.data.prerelease" class="gl-badge warn">{{ t('repoDetail.prerelease') }}</span>
+            <span v-if="detailItem.data.published_at">{{ t('repoDetail.detailTagCreatedAt', { date: formatDateTime(detailItem.data.published_at) }) }}</span>
+            <span v-if="detailItem.data.author?.login">{{ t('repoDetail.detailAuthor', { login: detailItem.data.author.login }) }}</span>
           </div>
           <div v-if="detailItem.data.body" class="markdown-body detail-markdown" v-html="detailReleaseHtml"></div>
-          <p v-else class="modal-desc">该发布没有填写说明。</p>
+          <p v-else class="modal-desc">{{ t('repoDetail.detailNoReleaseNote') }}</p>
           <div v-if="detailItem.data.assets?.length" class="detail-assets">
-            <div class="detail-section-title">附件（{{ detailItem.data.assets.length }}）</div>
+            <div class="detail-section-title">{{ t('repoDetail.detailAssetsTitle', { count: detailItem.data.assets.length }) }}</div>
             <div v-for="a in detailItem.data.assets" :key="a.id" class="detail-asset">
               <span class="detail-asset-name">{{ a.name }}</span>
-              <span class="detail-asset-size">{{ releaseAssetSize(a.size) }} · {{ a.download_count }} 次下载</span>
+              <span class="detail-asset-size">{{ t('repoDetail.detailAssetCountDownload', { size: releaseAssetSize(a.size), count: a.download_count }) }}</span>
               <button
                 class="detail-asset-download"
                 :disabled="downloadingAsset === a.id"
                 @click="downloadReleaseAsset(a)"
-              >{{ downloadingAsset === a.id ? '下载中...' : '⬇ 下载' }}</button>
+              >{{ downloadingAsset === a.id ? t('common.loading') : t('repoDetail.downloadAsset') }}</button>
             </div>
           </div>
           <div class="modal-actions">
-            <button class="btn-secondary" @click="detailItem = null">关闭</button>
-            <button class="btn-primary" @click="openReleasePage(detailItem.data)">在 GitHub 打开</button>
+            <button class="btn-secondary" @click="detailItem = null">{{ t('repoDetail.detailClose') }}</button>
+            <button class="btn-primary" @click="openReleasePage(detailItem.data)">{{ t('repoDetail.openOnGithubLabel') }}</button>
           </div>
         </template>
 
@@ -1229,17 +1245,17 @@
         <template v-else-if="detailItem.kind === 'tag'">
           <h3>🏷️ {{ detailItem.data.name }}</h3>
           <div class="detail-meta">
-            <span>目标提交</span>
+            <span>{{ t('repoDetail.detailTargetCommit') }}</span>
             <span class="mono detail-break">{{ detailItem.data.commit?.sha || '—' }}</span>
-            <span v-if="detailItem.data.commit?.sha" class="gl-badge">短 SHA {{ detailItem.data.commit.sha.slice(0, 8) }}</span>
+            <span v-if="detailItem.data.commit?.sha" class="gl-badge">{{ t('repoDetail.detailShortSha', { sha: detailItem.data.commit.sha.slice(0, 8) }) }}</span>
           </div>
           <div v-if="detailItem.data.commit?.url" class="detail-meta">
             <span class="detail-break">{{ detailItem.data.commit.url }}</span>
           </div>
           <div class="modal-actions">
-            <button class="btn-secondary" @click="detailItem = null">关闭</button>
-            <button class="btn-secondary" @click="copyText(detailItem.data.commit?.sha)">复制 SHA</button>
-            <button class="btn-primary" @click="openTagOnGithub(detailItem.data)">在 GitHub 打开</button>
+            <button class="btn-secondary" @click="detailItem = null">{{ t('repoDetail.detailClose') }}</button>
+            <button class="btn-secondary" @click="copyText(detailItem.data.commit?.sha)">{{ t('repoDetail.copyShaLabel') }}</button>
+            <button class="btn-primary" @click="openTagOnGithub(detailItem.data)">{{ t('repoDetail.openOnGithubLabel') }}</button>
           </div>
         </template>
 
@@ -1247,51 +1263,74 @@
         <template v-else>
           <h3>{{ eventIcon(detailItem.data.type) }} {{ eventTitle(detailItem.data) }}</h3>
           <div class="detail-meta">
-            <span>事件类型 <span class="mono">{{ detailItem.data.type }}</span></span>
-            <span v-if="detailItem.data.actor?.login">操作人 {{ detailItem.data.actor.login }}</span>
+            <span>{{ t('repoDetail.detailEventType') }} <span class="mono">{{ detailItem.data.type }}</span></span>
+            <span v-if="detailItem.data.actor?.login">{{ t('repoDetail.detailActor', { login: detailItem.data.actor.login }) }}</span>
             <span v-if="detailItem.data.created_at">{{ formatDateTime(detailItem.data.created_at) }}</span>
-            <span v-if="detailItem.data.payload?.ref">分支 <span class="mono">{{ detailItem.data.payload.ref }}</span></span>
+            <span v-if="detailItem.data.payload?.ref">{{ t('repoDetail.detailBranch') }} <span class="mono">{{ detailItem.data.payload.ref }}</span></span>
           </div>
           <div v-if="detailItem.data.payload?.pull_request" class="detail-meta">
             <span>
               PR #{{ detailItem.data.payload.pull_request.number }}
               {{ detailItem.data.payload.pull_request.title }}
             </span>
-            <span v-if="detailItem.data.payload.pull_request.merged" class="gl-badge">已合并</span>
+            <span v-if="detailItem.data.payload.pull_request.merged" class="gl-badge">{{ t('repoDetail.detailPRMerged') }}</span>
             <span v-if="detailItem.data.payload.pull_request.merged_at">
-              合并于 {{ formatDateTime(detailItem.data.payload.pull_request.merged_at) }}
+              {{ t('repoDetail.detailMergedAt') }} {{ formatDateTime(detailItem.data.payload.pull_request.merged_at) }}
             </span>
             <span v-if="detailItem.data.payload.pull_request.merge_commit_sha" class="mono">
-              合并提交 {{ detailItem.data.payload.pull_request.merge_commit_sha.slice(0, 8) }}
+              {{ t('repoDetail.detailMergeCommit') }} {{ detailItem.data.payload.pull_request.merge_commit_sha.slice(0, 8) }}
             </span>
           </div>
           <div v-if="activityCommits(detailItem.data).length" class="detail-assets">
-            <div class="detail-section-title">提交（{{ activityCommits(detailItem.data).length }}）</div>
+            <div class="detail-section-title">{{ t('repoDetail.detailCommitsTitle', { count: activityCommits(detailItem.data).length }) }}</div>
             <div v-for="c in activityCommits(detailItem.data)" :key="c.sha" class="detail-commit-row">
               <span class="mono">{{ (c.sha || '').slice(0, 8) }}</span>
               <span class="detail-commit-msg">{{ String(c.message || '').split('\n')[0] }}</span>
               <span v-if="c.author?.name" class="detail-commit-author">{{ c.author.name }}</span>
             </div>
           </div>
-          <p v-else-if="!detailItem.data.payload?.pull_request" class="modal-desc">该活动没有提交明细。</p>
+          <p v-else-if="!detailItem.data.payload?.pull_request" class="modal-desc">{{ t('repoDetail.noActivityCommits') }}</p>
           <div class="modal-actions">
-            <button class="btn-primary" @click="detailItem = null">关闭</button>
+            <button class="btn-primary" @click="detailItem = null">{{ t('repoDetail.detailClose') }}</button>
           </div>
         </template>
       </div>
     </div>
   </div>
+  <transition name="toast-fade">
+    <div v-if="toastMsg" class="gl-toast">{{ toastMsg }}</div>
+  </transition>
 </template>
 
 <script setup>
-import { ref, onMounted, watch, computed } from 'vue'
+import { ref, onMounted, onBeforeUnmount, watch, computed } from 'vue'
 import { marked } from 'marked'
 import hljs from 'highlight.js'
+import i18n from '../i18n/index.js'
+import { themeMode, cycleThemeMode } from '../theme.js'
 import {
   listBranches, getRepo, getTree, getFile, createOrUpdateFile,
   deleteFile, getContents, listCommits, getUserRepos
 } from '../api/github.js'
 import BranchDropdown from '../components/BranchDropdown.vue'
+
+const t = (key, params) => i18n.t(key, params)
+const locale = ref(i18n.currentLocale)
+i18n.onLocaleChange((lang) => { locale.value = lang })
+
+// 主题+语言（与 App.vue / RepoListView 对齐）
+const langOpen = ref(false)
+function setLanguage (lang) {
+  locale.value = lang
+  i18n.setLocale(lang)
+  window.electronAPI.setLanguage(lang).catch(() => {})
+  langOpen.value = false
+}
+const themeIcon = computed(() => ({ system: '🖥️', light: '☀️', dark: '🌙' }[themeMode.value]))
+function onToggleTheme () { cycleThemeMode() }
+function onDocClick (e) {
+  if (langOpen.value && !e.target.closest('.lang-switch')) langOpen.value = false
+}
 
 const props = defineProps({
   repo: { type: Object, required: true }
@@ -1383,14 +1422,24 @@ function unstagedStatusIcon (f) {
 // 暂存一个文件
 async function stageFile (f) {
   const res = await window.electronAPI.gitAdd(localDir.value, f.path)
-  if (!res.ok) { alert('暂存失败: ' + res.message); return }
+  if (!res.ok) { alert(t('repoDetail.stagedFailed', { msg: res.message })); return }
   await refreshGitStatus()
 }
 
 // 取消暂存（git reset HEAD）
 async function unstageFile (f) {
   const res = await window.electronAPI.gitResetPath(localDir.value, f.path)
-  if (!res.ok) { alert('取消暂存失败: ' + res.message); return }
+  if (!res.ok) { alert(t('repoDetail.unstagedFailed', { msg: res.message })); return }
+  await refreshGitStatus()
+}
+
+// 批量取消暂存
+async function unstageAllFiles () {
+  if (!stagedFiles.value.length) return
+  const files = [...stagedFiles.value]
+  for (const f of files) {
+    await window.electronAPI.gitResetPath(localDir.value, f.path)
+  }
   await refreshGitStatus()
 }
 
@@ -1495,7 +1544,7 @@ function openLinkPanel () {
 async function linkRemote () {
   const raw = (linkRepoInput.value || '').trim()
   const m = raw.match(/^([\w.-]+)\/([\w.-]+)$/)
-  if (!m) { alert('请填写 owner/repo 格式，例如 octocat/Hello-World'); return }
+  if (!m) { alert(t('repoDetail.mustEnterOwnerRepo')); return }
   await applyRemote(m[1], m[2], (linkBranchInput.value || 'main').trim())
   showLinkPanel.value = false
   await loadBranches()
@@ -1526,7 +1575,7 @@ async function refreshGitStatus () {
     const res = await window.electronAPI.gitStatus(localDir.value)
     if (!res || !res.ok) {
       gitAvailable.value = false
-      gitError.value = res?.message || 'git status 执行失败'
+      gitError.value = res?.message || t('repoDetail.gitStatusFailed')
       gitChanges.value = []
       aheadCount.value = null
       behindCount.value = null
@@ -1562,9 +1611,9 @@ async function refreshGitStatus () {
 }
 
 async function discardGitChange (file) {
-  if (!window.confirm(`撤销对「${file.path}」的本地改动？`)) return
+  if (!window.confirm(t('repoDetail.revertConfirm', { file: file.path }))) return
   const res = await window.electronAPI.gitRestore(localDir.value, file.path)
-  if (!res.ok) { alert('撤销失败: ' + res.message); return }
+  if (!res.ok) { alert(t('repoDetail.revertFailed', { msg: res.message })); return }
   await refreshGitStatus()
   await loadLocalRepoTree()
 }
@@ -1632,16 +1681,19 @@ function openPushPanel () {
   showPushPanel.value = true
 }
 
+// Auto-generate 按钮已移除，保留函数体以防引用
+/*
 function generateSuggestedCommit () {
   if (!pendingFiles.value.length) { commitSubject.value = ''; return }
   const stat = { M: 0, A: 0, D: 0 }
-  pendingFiles.value.forEach(f => { const t = f.changeType || f.status; if (t) stat[t] = (stat[t] || 0) + 1 })
+  pendingFiles.value.forEach(f => { const ct = f.changeType || f.status; if (ct) stat[ct] = (stat[ct] || 0) + 1 })
   const types = []
-  if (stat.M) types.push(`${stat.M} 个修改`)
-  if (stat.A) types.push(`${stat.A} 个新增`)
-  if (stat.D) types.push(`${stat.D} 个删除`)
-  commitSubject.value = `更新 ${pendingFiles.value.length} 个文件 (${types.join(', ')})`
+  if (stat.M) types.push(t('repoDetail.commitDraftMod', { count: stat.M }))
+  if (stat.A) types.push(t('repoDetail.commitDraftAdd', { count: stat.A }))
+  if (stat.D) types.push(t('repoDetail.commitDraftDel', { count: stat.D }))
+  commitSubject.value = t('repoDetail.commitDraftSummary', { count: pendingFiles.value.length, details: types.join(', ') })
 }
+*/
 
 // 拼装完整 commit message
 function fullCommitMessage () {
@@ -1655,8 +1707,8 @@ function fullCommitMessage () {
 // 点击「提交」：先校验并弹出确认弹窗
 function doLocalCommit () {
   const msg = fullCommitMessage()
-  if (!msg.trim()) { commitResult.value = '⚠️ 请填写提交摘要'; return }
-  if (!stagedFiles.value.length) { commitResult.value = '⚠️ 请先暂存至少一个文件'; return }
+  if (!msg.trim()) { commitResult.value = t('repoDetail.commitSubjectRequired'); return }
+  if (!stagedFiles.value.length) { commitResult.value = t('repoDetail.commitNeedStage'); return }
   commitResult.value = ''
   showCommitDialog.value = true
 }
@@ -1668,20 +1720,20 @@ async function confirmLocalCommit () {
     const res = await window.electronAPI.gitCommit(localDir.value, fullCommitMessage())
     if (!res.ok) {
       commitResult.value = res.nothingToCommit
-        ? '⚠️ 没有可提交的改动（请先暂存文件）'
-        : ('⚠️ ' + (res.message || '提交失败'))
+        ? t('repoDetail.commitNothingToStage')
+        : t('repoDetail.commitFailedUnknown', { msg: res.message || '' })
       return
     }
     const short = res.sha ? res.sha.slice(0, 7) : ''
     commitSubject.value = ''
     commitBody.value = ''
-    commitResult.value = `✅ 已提交${short ? ' ' + short : ''}`
+    commitResult.value = t('repoDetail.commitSuccess') + (short ? ' ' + short : '')
     selectedChangePath.value = ''
     await refreshGitStatus()
     await fetchCommits()
     await loadContent()
   } catch (e) {
-    commitResult.value = '⚠️ 提交失败: ' + e.message
+    commitResult.value = t('repoDetail.commitFailedUnknown', { msg: e.message })
   } finally {
     committing.value = false
   }
@@ -1695,7 +1747,7 @@ async function doLocalPush () {
   unpushedCommits.value = []
   try {
     const res = await window.electronAPI.gitUnpushed(localDir.value, selectedBranch.value)
-    if (!res.ok) { unpushedError.value = res.message || '获取待推送提交失败'; return }
+    if (!res.ok) { unpushedError.value = res.message || t('repoDetail.fetchUnpushedFailed'); return }
     unpushedHasUpstream.value = !!res.hasUpstream
     unpushedCommits.value = res.items || []
   } catch (e) {
@@ -1713,11 +1765,11 @@ async function confirmLocalPush () {
   try {
     const res = await window.electronAPI.gitPush(localDir.value, selectedBranch.value)
     if (!res.ok) {
-      pushLocalError.value = res.message || '推送失败'
+      pushLocalError.value = res.message || t('repoDetail.pushFailed')
       pushLocalLog.value += '❌ ' + pushLocalError.value + '\n'
       return
     }
-    pushLocalLog.value += '✅ 推送成功\n' + (res.output || '')
+    pushLocalLog.value += t('repoDetail.pushLogComplete') + '\n' + (res.output || '')
   } catch (e) {
     pushLocalError.value = e.message
     pushLocalLog.value += '❌ ' + e.message + '\n'
@@ -1735,14 +1787,14 @@ async function doLocalFetch () {
   try {
     const res = await window.electronAPI.gitFetch(localDir.value)
     if (!res.ok) {
-      pushLocalError.value = res.message || '获取失败'
+      pushLocalError.value = res.message || t('repoDetail.fetchFailed')
       pushLocalLog.value += '❌ ' + pushLocalError.value + '\n'
       return
     }
     await refreshGitStatus()
     pushLocalLog.value += (behindCount.value && behindCount.value > 0)
-      ? `ℹ️ 获取完成：远端领先 ${behindCount.value} 个提交（未修改任何本地文件）\n`
-      : '✅ 获取完成：本地已是最新（未修改任何本地文件）\n'
+      ? t('repoDetail.fetchLogBehind', { count: behindCount.value }) + '\n'
+      : t('repoDetail.fetchLogUpToDate') + '\n'
   } catch (e) {
     pushLocalError.value = e.message
     pushLocalLog.value += '❌ ' + e.message + '\n'
@@ -1772,11 +1824,11 @@ async function runLocalPull () {
   try {
     const res = await window.electronAPI.gitPull(localDir.value, selectedBranch.value, rebase)
     if (!res.ok) {
-      pushLocalError.value = res.message || '拉取失败'
+      pushLocalError.value = res.message || t('repoDetail.pullFailed')
       pushLocalLog.value += '❌ ' + pushLocalError.value + '\n'
       return
     }
-    pushLocalLog.value += `✅ 拉取成功（${rebase ? '变基 rebase' : '合并 merge'}）\n` + (res.output || '')
+    pushLocalLog.value += (rebase ? t('repoDetail.pullRemoteSuccessRebase') : t('repoDetail.pullRemoteSuccessMerge')) + '\n' + (res.output || '')
     await loadContent()
   } catch (e) {
     pushLocalError.value = e.message
@@ -1826,19 +1878,19 @@ const tagsLoading = ref(false)
 const activity = ref([])
 const activityLoading = ref(false)
 
-function tabLabel (t) {
-  return { files: '📁 文件', branches: '🌿 分支', commits: '📜 提交', tags: '🏷️ 标签', releases: '🚀 发布', activity: '⚡ 活动' }[t] || t
+function tabLabel (key) {
+  return { files: t('repoDetail.tabLabelFiles'), branches: t('repoDetail.tabLabelBranches'), commits: t('repoDetail.tabLabelCommits'), tags: t('repoDetail.tabLabelTags'), releases: t('repoDetail.tabLabelReleases'), activity: t('repoDetail.tabLabelActivity') }[key] || key
 }
 
-watch(activeTab, async (t) => {
-  if (t === 'branches') await loadBranches()
-  else if (t === 'commits') await fetchCommits()
-  else if (t === 'tags') await fetchTags()
-  else if (t === 'releases') await fetchReleases()
-  else if (t === 'activity') await fetchActivity()
-  else if (t === 'contributors') await fetchContributors()
-  else if (t === 'files') loadDirFileCommits()
-  else if (t === 'changes') { await refreshGitStatus(); selectedChangePath.value = '' }
+watch(activeTab, async (tab) => {
+  if (tab === 'branches') await loadBranches()
+  else if (tab === 'commits') await fetchCommits()
+  else if (tab === 'tags') await fetchTags()
+  else if (tab === 'releases') await fetchReleases()
+  else if (tab === 'activity') await fetchActivity()
+  else if (tab === 'contributors') await fetchContributors()
+  else if (tab === 'files') loadDirFileCommits()
+  else if (tab === 'changes') { await refreshGitStatus(); selectedChangePath.value = '' }
 })
 
 // ===== GitLab 风格界面 =====
@@ -1850,6 +1902,12 @@ const commitFilter = ref('')
 const tagFilter = ref('')
 const contributors = ref([])
 const contributorsLoading = ref(false)
+// login → avatar_url 映射，供 commits/latestCommit/commitDetail 模板 fallback 使用
+const contributorsMap = computed(() => {
+  const m = {}
+  for (const c of contributors.value) if (c?.login) m[c.login] = c.avatar_url
+  return m
+})
 const showCreateTag = ref(false)
 const newTagName = ref('')
 const newTagRef = ref('')
@@ -1902,30 +1960,49 @@ const hasLocalChanges = computed(() =>
   !!(stagedFiles.value.length || unstagedFiles.value.length || untrackedFiles.value.length)
 )
 const showToolbar = computed(() =>
-  ['files', 'commits', 'branches', 'tags', 'releases', 'contributors'].includes(activeTab.value)
+  ['files', 'commits', 'branches', 'tags', 'releases', 'contributors', 'overview', 'activity'].includes(activeTab.value)
 )
 const currentDirPart = computed(() => currentDir.value)
-const pageTitle = computed(() => ({
-  files: '存储库', commits: '提交', branches: '分支', tags: '标签', contributors: '贡献者', releases: '发布',
-  network: '分支图', compare: '比较', graphs: '统计图', issues: '问题', merges: '合并请求',
-  ci: 'CI/CD', wiki: '维基', snippets: '代码片段', settings: '设置', activity: '活动'
-}[activeTab.value] || ''))
+const pageTitle = computed(() => {
+  void locale.value
+  const base = ({
+    files: t('repoDetail.tabLabelFiles'),
+    commits: t('repoDetail.tabLabelCommits'),
+    branches: t('repoDetail.tabLabelBranches'),
+    tags: t('repoDetail.tabLabelTags'),
+    contributors: t('repoDetail.tabLabelContributors'),
+    releases: t('repoDetail.tabLabelReleases'),
+    activity: t('repoDetail.tabLabelActivity'),
+    changes: t('repoDetail.localChanges'),
+  }[activeTab.value] || '')
+  if (activeTab.value === 'commits' && commitDetail.value) {
+    const sha = (commitDetail.value.sha || '').slice(0, 7)
+    return sha ? `${base} · ${sha}` : base
+  }
+  return base
+})
 const pageIcon = computed(() => ({
   network: '🔀', compare: '⚖️', graphs: '📊', issues: '🐛', merges: '🔀',
-  ci: '⚙️', wiki: '📖', snippets: '✂️', settings: '🛠️'
+  ci: '⚙️', wiki: '📖', snippets: '✂️', settings: '🛠️', changes: '📝'
 }[activeTab.value] || '📄'))
 
-const repoNavItems = computed(() => [
-  { key: 'files', icon: '📄', label: '文件' },
-  { key: 'commits', icon: '🕘', label: '提交' },
-  { key: 'branches', icon: '🌿', label: '分支' },
-  { key: 'tags', icon: '🏷️', label: '标签' },
-  { key: 'releases', icon: '🚀', label: '发布' },
-  { key: 'contributors', icon: '👥', label: '贡献者' }
-])
-const otherNavItems = computed(() => [
-  { key: 'activity', icon: '⚡', label: '活动' }
-])
+const repoNavItems = computed(() => {
+  void locale.value
+  return [
+    { key: 'files', icon: '📄', label: t('repoDetail.tabLabelFiles') },
+    { key: 'commits', icon: '🕘', label: t('repoDetail.tabLabelCommits') },
+    { key: 'branches', icon: '🌿', label: t('repoDetail.tabLabelBranches') },
+    { key: 'tags', icon: '🏷️', label: t('repoDetail.tabLabelTags') },
+    { key: 'releases', icon: '🚀', label: t('repoDetail.tabLabelReleases') },
+    { key: 'contributors', icon: '👥', label: t('repoDetail.tabLabelContributors') }
+  ]
+})
+const otherNavItems = computed(() => {
+  void locale.value
+  return [
+    { key: 'activity', icon: '⚡', label: t('repoDetail.tabLabelActivity') }
+  ]
+})
 
 // 当前目录下的条目
 const dirItems = computed(() => {
@@ -2014,7 +2091,7 @@ async function onBranchChange () {
 // 本地仓库真实切换分支（git switch），成功后刷新所有数据
 async function switchLocalBranch (name) {
   const res = await window.electronAPI.gitSwitchBranch(localDir.value, name)
-  if (!res.ok) { alert('切换分支失败: ' + (res.message || '')); return false }
+  if (!res.ok) { alert(t('repoDetail.switchBranchFailed') + ': ' + (res.message || '')); return false }
   selectedBranch.value = name
   currentDir.value = ''
   selectedFile.value = null
@@ -2036,7 +2113,7 @@ async function createLocalBranch () {
   try {
     const from = sourceBranch.value || undefined
     const res = await window.electronAPI.gitCreateBranch(localDir.value, name, from)
-    if (!res.ok) { alert('创建分支失败: ' + (res.message || '')); return }
+    if (!res.ok) { alert(t('repoDetail.createBranchFailed') + ': ' + (res.message || '')); return }
     selectedBranch.value = name
     await refreshGitStatus()
     await loadBranches()
@@ -2048,15 +2125,15 @@ async function createLocalBranch () {
 
 // 本地仓库删除分支（git branch -d，未合并则询问是否 -D）
 async function deleteLocalBranch () {
-  if (localBranches.value.length <= 1) { alert('至少保留一个分支'); return }
+  if (localBranches.value.length <= 1) { alert(t('repoDetail.atLeastOneBranch')); return }
   const target = selectedBranch.value
   deleting.value = true
   try {
     let res = await window.electronAPI.gitDeleteBranch(localDir.value, target, false)
     if (!res.ok) {
-      if (!confirm(`分支「${target}」包含未合并提交，是否强制删除？`)) return
+      if (!confirm(t('repoDetail.deleteBranchConfirmUnmerged', { name: target }))) return
       res = await window.electronAPI.gitDeleteBranch(localDir.value, target, true)
-      if (!res.ok) { alert('删除失败: ' + (res.message || '')); return }
+      if (!res.ok) { alert(t('repoDetail.deleteFailed', { msg: res.message || '' })); return }
     }
     showDeleteBranch.value = false
     await refreshGitStatus()
@@ -2069,22 +2146,22 @@ async function deleteLocalBranch () {
   } finally { deleting.value = false }
 }
 
-// ===== 相对时间（中文）=====
+// ===== 相对时间（i18n）=====
 function relativeTime (iso) {
   if (!iso) return ''
-  const t = new Date(iso).getTime()
-  if (Number.isNaN(t)) return ''
-  const sec = Math.max(0, (Date.now() - t) / 1000)
-  if (sec < 60) return '刚刚'
+  const ts = new Date(iso).getTime()
+  if (Number.isNaN(ts)) return ''
+  const sec = Math.max(0, (Date.now() - ts) / 1000)
+  if (sec < 60) return t('repoDetail.justNowWord')
   const min = Math.floor(sec / 60)
-  if (min < 60) return `${min} 分钟前`
+  if (min < 60) return t('repoDetail.minAgoWord', { min })
   const hours = Math.floor(min / 60)
-  if (hours < 24) return `约 ${hours} 小时前`
+  if (hours < 24) return t('repoDetail.hourAgoWord', { hour: hours })
   const days = Math.floor(hours / 24)
-  if (days < 7) return `${days} 天前`
-  if (days < 30) return `${Math.floor(days / 7)} 星期前`
-  if (days < 365) return `${Math.floor(days / 30)} 个月前`
-  return `${Math.floor(days / 365)} 年前`
+  if (days < 7) return t('repoDetail.daysAgo', { count: days })
+  if (days < 30) return t('repoDetail.weekAgoWord', { week: Math.floor(days / 7) })
+  if (days < 365) return t('repoDetail.monthAgoWord', { month: Math.floor(days / 30) })
+  return t('repoDetail.yearAgoWord', { year: Math.floor(days / 365) })
 }
 
 function firstLine (msg) {
@@ -2093,6 +2170,10 @@ function firstLine (msg) {
 
 function commitIcon (c) {
   return (c?.parents && c.parents.length > 1) ? '⤳' : '●'
+}
+function authorInitial (c) {
+  const name = c?.commit?.author?.name || c?.author?.login || '?'
+  return String(name).trim().slice(0, 1).toUpperCase()
 }
 
 // ===== 每个文件的最后提交（按目录懒加载）=====
@@ -2138,7 +2219,7 @@ async function openCommitDetail (c) {
   commitFiles.value = []
   commitFilesError.value = ''
   if (!canUseApi.value) {
-    commitFilesError.value = '未关联可访问的 GitHub 仓库，无法获取提交 diff'
+    commitFilesError.value = t('repoDetail.noGithubAccess')
     return
   }
   commitFilesLoading.value = true
@@ -2158,7 +2239,7 @@ async function openCommitDetail (c) {
       }
     })
   } catch (e) {
-    commitFilesError.value = e.message || '加载提交详情失败'
+    commitFilesError.value = e.message || t('repoDetail.loadCommitDetailFailed')
   }
   commitFilesLoading.value = false
 }
@@ -2228,22 +2309,22 @@ async function createTag () {
     tags.value = []
     await fetchTags()
   } catch (e) {
-    alert('创建标签失败: ' + (e.message || JSON.stringify(e)))
+    alert(t('repoDetail.createTagFailed', { msg: e.message || JSON.stringify(e) }))
   } finally {
     creatingTag.value = false
   }
 }
 
-async function deleteTag (t) {
-  if (!window.confirm(`确认删除标签「${t.name}」？`)) return
+async function deleteTag (tag) {
+  if (!window.confirm(t('repoDetail.deleteTagConfirm', { name: tag.name }))) return
   try {
     await window.electronAPI.apiRequest({
       method: 'DELETE',
-      path: `/repos/${repoOwner()}/${props.repo.name}/git/refs/tags/${encodeURIComponent(t.name)}`
+      path: `/repos/${repoOwner()}/${props.repo.name}/git/refs/tags/${encodeURIComponent(tag.name)}`
     })
-    tags.value = tags.value.filter(x => x.name !== t.name)
+    tags.value = tags.value.filter(x => x.name !== tag.name)
   } catch (e) {
-    alert('删除标签失败: ' + (e.message || JSON.stringify(e)))
+    alert(t('repoDetail.deleteTagFailed', { msg: e.message || JSON.stringify(e) }))
   }
 }
 
@@ -2292,14 +2373,14 @@ async function createRelease () {
     releases.value = [created, ...releases.value]
     showCreateRelease.value = false
   } catch (e) {
-    alert('创建发布失败: ' + (e.message || JSON.stringify(e)))
+    alert(t('repoDetail.createReleaseFailed', { msg: e.message || JSON.stringify(e) }))
   } finally {
     creatingRelease.value = false
   }
 }
 
 async function deleteRelease (r) {
-  if (!window.confirm(`确认删除发布「${r.name || r.tag_name}」？标签本身不会被删除。`)) return
+  if (!window.confirm(t('repoDetail.deleteReleaseConfirm', { name: r.name || r.tag_name }))) return
   try {
     await window.electronAPI.apiRequest({
       method: 'DELETE',
@@ -2307,7 +2388,7 @@ async function deleteRelease (r) {
     })
     releases.value = releases.value.filter(x => x.id !== r.id)
   } catch (e) {
-    alert('删除发布失败: ' + (e.message || JSON.stringify(e)))
+    alert(t('repoDetail.deleteFailed', { msg: e.message || JSON.stringify(e) }))
   }
 }
 
@@ -2361,12 +2442,12 @@ async function downloadReleaseAsset (a) {
     const res = await window.electronAPI.downloadReleaseAsset({ asset: a })
     if (res?.canceled) return
     if (!res?.success) {
-      alert('下载附件失败: ' + (res?.message || '未知错误'))
+      alert(t('repoDetail.downloadAssetFailed', { msg: res?.message || t('repoDetail.unknownError') }))
       return
     }
-    alert(`附件已保存到：${res.filePath}`)
+    alert(t('repoDetail.downloadedAsset') + res.filePath)
   } catch (e) {
-    alert('下载附件失败: ' + (e.message || e))
+    alert(t('repoDetail.downloadAssetFailed', { msg: e.message || String(e) }))
   } finally {
     downloadingAsset.value = null
   }
@@ -2408,7 +2489,7 @@ const groupedCommits = computed(() => {
     const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
     let g = map.get(key)
     if (!g) {
-      g = { key, label: `${d.getDate()} ${d.getMonth() + 1}月, ${d.getFullYear()}`, items: [] }
+      g = { key, label: t('repoDetail.commitGroupDate', { day: d.getDate(), month: d.getMonth() + 1, year: d.getFullYear() }), items: [] }
       map.set(key, g)
       groups.push(g)
     }
@@ -2421,9 +2502,20 @@ const codeLineCount = computed(() => Math.max(1, (editorContent.value || '').spl
 const localCodeLineCount = computed(() => Math.max(1, (localEditorContent.value || '').split('\n').length))
 
 // ===== 其它小工具 =====
+const toastMsg = ref('')
+let toastTimer = null
+function showToast (msg) {
+  toastMsg.value = msg
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => { toastMsg.value = '' }, 2000)
+}
 function copyText (text) {
   if (!text) return
-  navigator.clipboard.writeText(text).catch(() => {})
+  navigator.clipboard.writeText(text).then(() => {
+    showToast(t('common.copied'))
+  }).catch(() => {
+    showToast(t('common.copyFailed'))
+  })
 }
 
 function openGithubPage (tab) {
@@ -2609,10 +2701,10 @@ async function loadDiff (file, mode) {
 
     diffRows.value = buildSideBySideRows(oldText, newText)
     if (!diffRows.value.length && !oldText && !newText) {
-      diffError.value = '文件为空或无法读取'
+      diffError.value = t('repoDetail.fileEmpty')
     }
   } catch (e) {
-    diffError.value = e.message || '加载失败'
+    diffError.value = e.message || t('repoDetail.loadFailed')
   }
   diffLoading.value = false
 }
@@ -2683,7 +2775,7 @@ async function fetchActivity () {
       // 本地仓库：用最近提交模拟活动流（每 1 次提交 = 1 条"推送"）
       const res = await window.electronAPI.gitLog(localDir.value, { count: 30, ref: selectedBranch.value })
       const authorSet = new Set((res?.items || []).map(c => c.author).filter(Boolean))
-      const fakeUser = authorSet.size === 1 ? [...authorSet][0] : '你'
+      const fakeUser = authorSet.size === 1 ? [...authorSet][0] : t('repoDetail.authorYou')
       activity.value = (res?.items || []).map(c => ({
         id: 'local-' + c.sha,
         type: 'PushEvent',
@@ -2719,7 +2811,7 @@ function switchToBranch (name) {
 }
 
 function deleteBranchByName (name) {
-  if (!window.confirm(`确认删除远程分支 ${name} ？`)) return
+  if (!window.confirm(t('repoDetail.deleteBranchRemoteConfirm', { name }))) return
   const owner = props.repo.owner?.login || props.repo.full_name?.split('/')[0]
   window.electronAPI.apiRequest({ method: 'DELETE', path: `/repos/${owner}/${props.repo.name}/git/refs/heads/${name}` })
     .then(() => { branches.value = branches.value.filter(b => b.name !== name) })
@@ -2746,14 +2838,14 @@ function eventTitle (e) {
   const pl = e.payload || {}
   if (e.type === 'PushEvent') {
     // payload.size 是 GitHub PushEvent 规范字段，表示真实推送的提交总数
-    return `${u} 推送 ${pushCommitCount(e)} 个提交`
+    return t('repoDetail.pushEventTitle', { user: u, count: pushCommitCount(e) })
   }
-  if (e.type === 'CreateEvent') return `${u} 创建 ${pl.ref_type} ${pl.ref || ''}`
-  if (e.type === 'WatchEvent') return `${u} Star 了仓库`
-  if (e.type === 'ForkEvent') return `${u} Fork 了仓库`
-  if (e.type === 'PullRequestEvent') return `${u} PR: ${pl.pull_request?.title || ''}`
-  if (e.type === 'IssuesEvent') return `${u} Issue: ${pl.issue?.title || ''}`
-  return `${u} ${e.type}`
+  if (e.type === 'CreateEvent') return t('repoDetail.createEventTitle', { user: u, type: pl.ref_type, name: pl.ref || '' })
+  if (e.type === 'WatchEvent') return t('repoDetail.starEventTitle', { user: u })
+  if (e.type === 'ForkEvent') return t('repoDetail.forkEventTitle', { user: u })
+  if (e.type === 'PullRequestEvent') return t('repoDetail.prEventTitle', { user: u, title: pl.pull_request?.title || '' })
+  if (e.type === 'IssuesEvent') return t('repoDetail.issueEventTitle', { user: u, title: pl.issue?.title || '' })
+  return t('repoDetail.unknownEventTitle', { user: u, type: e.type })
 }
 
 const isLargeFile = computed(() => {
@@ -2895,12 +2987,12 @@ function formatDate (iso) {
   const d = new Date(iso)
   const now = new Date()
   const diff = (now - d) / 86400000
-  if (diff < 1) return '今天'
-  if (diff < 2) return '昨天'
-  if (diff < 7) return Math.floor(diff) + ' 天前'
-  if (diff < 30) return Math.floor(diff / 7) + ' 周前'
-  if (diff < 365) return Math.floor(diff / 30) + ' 个月前'
-  return Math.floor(diff / 365) + ' 年前'
+  if (diff < 1) return t('repoDetail.todayWord')
+  if (diff < 2) return t('repoDetail.yesterdayWord')
+  if (diff < 7) return t('repoDetail.daysAgo', { count: Math.floor(diff) })
+  if (diff < 30) return t('repoDetail.weekAgoWord', { week: Math.floor(diff / 7) })
+  if (diff < 365) return t('repoDetail.monthAgoWord', { month: Math.floor(diff / 30) })
+  return t('repoDetail.yearAgoWord', { year: Math.floor(diff / 365) })
 }
 
 // ========== 树形构建（嵌套 + 展平 + 缩进）==========
@@ -3177,7 +3269,8 @@ async function openRemoteFile (item) {
   // 阈值：GitHub Contents API base64 后 1MB ≈ 原文件 730KB，留余量设 900KB
   // 超过就跳过 API 读取（避免 GitHub 返回空 content）
   if (item.size > 900000) {
-    editorContent.value = `⚠️ 文件过大 (${fileSize(item.size)})，GitHub Contents API 不返回内容。\n请尝试用浏览器访问：https://github.com/${owner}/${props.repo.name}/blob/${selectedBranch.value}/${item.path}`
+    editorContent.value = t('repoDetail.fileTooLargeRead', { size: fileSize(item.size) }) + '\n' +
+      `https://github.com/${owner}/${props.repo.name}/blob/${selectedBranch.value}/${item.path}`
     return
   }
 
@@ -3207,10 +3300,10 @@ async function openRemoteFile (item) {
       originalContent.value = editorContent.value
       selectedFile.value._local = false
     } else {
-      editorContent.value = `无法读取此文件（二进制或编码不支持）`
+      editorContent.value = t('repoDetail.cannotReadFile')
     }
   } catch (e) {
-    editorContent.value = `⚠️ 读取失败: ${e.message || '未知错误'}\n路径: ${item.path}`
+    editorContent.value = t('repoDetail.readFailedMsg', { msg: e.message || t('repoDetail.unknownError') }) + '\n' + t('repoDetail.pathLabel') + ': ' + item.path
   }
 }
 
@@ -3255,7 +3348,7 @@ async function saveRemoteFile () {
     )
     originalContent.value = editorContent.value; isDirty.value = false
     await loadContent()
-  } catch (e) { alert('提交失败: ' + (e.message || JSON.stringify(e))) }
+  } catch (e) { alert(t('repoDetail.commitFailedUnknown', { msg: e.message || JSON.stringify(e) })) }
   finally { saving.value = false }
 }
 
@@ -3308,14 +3401,14 @@ async function doPull () {
       )
       if (initRes && initRes.ok) {
         await addPulledToLocalRepos(pullTargetDir.value, owner)
-        alert(`下载完成：已解压到 ${pullTargetDir.value}\n已初始化 Git 仓库，关联 origin/${selectedBranch.value}，并加入「本地仓库」列表。`)
+        alert(t('repoDetail.downloadCompleteInitSuccess', { dir: pullTargetDir.value, branch: selectedBranch.value }))
       } else {
-        alert(`下载完成：已解压到 ${pullTargetDir.value}\n但 Git 初始化失败：${initRes?.message || '未知错误'}`)
+        alert(t('repoDetail.downloadCompleteInitFailed', { dir: pullTargetDir.value, msg: initRes?.message || t('repoDetail.unknownError') }))
       }
     } else {
-      alert('拉取失败: ' + res.message)
+      alert(t('repoDetail.pullFailed') + ': ' + res.message)
     }
-  } catch (e) { alert('拉取失败: ' + e.message) }
+  } catch (e) { alert(t('repoDetail.pullFailed') + ': ' + e.message) }
   finally { pulling.value = false; pullTargetDir.value = '' }
 }
 
@@ -3330,7 +3423,7 @@ async function addPulledToLocalRepos (dir, owner) {
       name: props.repo.name,
       full_name: `${owner}/${props.repo.name}`,
       owner: { login: owner },
-      description: props.repo.description || '下载自 GitHub',
+      description: props.repo.description || t('repoDetail.addPulledDownloadFromGithub'),
       _localPath: dir,
       _isLocal: true
     })
@@ -3383,7 +3476,7 @@ async function saveLocalFile () {
 async function doPush () {
   const msg = fullCommitMessage()
   if (!pushFiles.value.length || !msg.trim()) {
-    pushError.value = '请填写提交信息并至少选择一个文件'
+    pushError.value = t('repoDetail.pushNeedFill')
     return
   }
   const owner = props.repo.owner?.login || props.repo.full_name?.split('/')[0]
@@ -3391,12 +3484,12 @@ async function doPush () {
   pushLog.value = ''
   pushError.value = ''
   try {
-    pushLog.value += '📦 获取远程 base tree...\n'
+    pushLog.value += t('repoDetail.pushLogBaseTree') + '\n'
     const ref = await window.electronAPI.apiRequest({
       method: 'GET', path: `/repos/${owner}/${props.repo.name}/git/ref/heads/${selectedBranch.value}`
     })
     const commitSha = ref.object.sha
-    pushLog.value += `  parent: ${commitSha.slice(0, 7)}\n`
+    pushLog.value += t('repoDetail.pushLogParent', { sha: commitSha.slice(0, 7) }) + '\n'
 
     const parentCommit = await window.electronAPI.apiRequest({
       method: 'GET', path: `/repos/${owner}/${props.repo.name}/git/commits/${commitSha}`
@@ -3410,43 +3503,43 @@ async function doPush () {
     const toPush = pendingFiles.value.filter(f => pushFiles.value.includes(f.path))
     const baseFiltered = (baseTree.tree || []).filter(t => !toPush.find(f => f.path === t.path))
 
-    pushLog.value += `\n📝 处理 ${toPush.length} 个文件...\n`
+    pushLog.value += '\n' + t('repoDetail.pushLogProcessing', { count: toPush.length }) + '\n'
     const newTree = [...baseFiltered]
     for (const f of toPush) {
-      if (f.changeType === 'D' || f.status === 'D') { pushLog.value += `  🗑️ del ${f.path}\n`; continue }      // 工作区改动直接读磁盘内容；应用内编辑的用内存中的 base64
+      if (f.changeType === 'D' || f.status === 'D') { pushLog.value += t('repoDetail.pushLogDel', { path: f.path }) + '\n'; continue }      // 工作区改动直接读磁盘内容；应用内编辑的用内存中的 base64
       let b64 = f.base64
       if (!b64) {
         b64 = await window.electronAPI.readFileBase64(localDir.value + '/' + f.path)
-        if (!b64) { pushLog.value += `  ❌ 读取失败 ${f.path}\n`; continue }
+        if (!b64) { pushLog.value += t('repoDetail.pushLogReadFail', { path: f.path }) + '\n'; continue }
       }
       const blob = await window.electronAPI.apiRequest({
         method: 'POST', path: `/repos/${owner}/${props.repo.name}/git/blobs`,
         body: { content: b64, encoding: 'base64' }
       })
-      pushLog.value += `  📜 blob ${f.path} (${blob.sha.slice(0, 7)})\n`
+      pushLog.value += t('repoDetail.pushLogBlob', { path: f.path, sha: blob.sha.slice(0, 7) }) + '\n'
       newTree.push({ path: f.path, mode: '100644', type: 'blob', sha: blob.sha })
     }
 
-    pushLog.value += '\n🌳 提交 tree...\n'
+    pushLog.value += '\n' + t('repoDetail.pushLogTree') + '\n'
     const tree = await window.electronAPI.apiRequest({
       method: 'POST', path: `/repos/${owner}/${props.repo.name}/git/trees`,
       body: { tree: newTree }
     })
-    pushLog.value += `  tree: ${tree.sha.slice(0, 7)}\n`
+    pushLog.value += t('repoDetail.pushLogTreeSha', { sha: tree.sha.slice(0, 7) }) + '\n'
 
-    pushLog.value += '\n✍️ 提交 commit...\n'
+    pushLog.value += '\n' + t('repoDetail.pushLogCommit') + '\n'
     const commit = await window.electronAPI.apiRequest({
       method: 'POST', path: `/repos/${owner}/${props.repo.name}/git/commits`,
       body: { message: msg, tree: tree.sha, parents: [commitSha] }
     })
-    pushLog.value += `  commit: ${commit.sha.slice(0, 7)}\n`
+    pushLog.value += t('repoDetail.pushLogCommitSha', { sha: commit.sha.slice(0, 7) }) + '\n'
 
-    pushLog.value += '\n🚀 推进分支引用...\n'
+    pushLog.value += '\n' + t('repoDetail.pushLogRef') + '\n'
     await window.electronAPI.apiRequest({
       method: 'PATCH', path: `/repos/${owner}/${props.repo.name}/git/refs/heads/${selectedBranch.value}`,
       body: { sha: commit.sha }
     })
-    pushLog.value += '✅ 推送完成！\n'
+    pushLog.value += t('repoDetail.pushLogComplete') + '\n'
 
     localDirtyFiles.value = []
     gitChanges.value = []
@@ -3456,8 +3549,8 @@ async function doPush () {
     commitBody.value = ''
     await loadContent()
   } catch (e) {
-    pushError.value = e.message || '推送失败'
-    pushLog.value += '\n❌ ' + pushError.value + '\n'
+    pushError.value = e.message || t('repoDetail.pushFailed')
+    pushLog.value += '\n' + t('repoDetail.pushLogError', { msg: pushError.value }) + '\n'
   } finally { pushing.value = false }
 }
 
@@ -3478,13 +3571,13 @@ async function createBranch () {
     selectedBranch.value = newBranchName.value
     await loadBranches(); await loadContent()
     showCreateBranch.value = false; newBranchName.value = ''
-  } catch (e) { alert('创建失败: ' + (e.message || JSON.stringify(e))) }
+  } catch (e) { alert(t('repoDetail.createBranchFailed') + ': ' + (e.message || JSON.stringify(e))) }
   finally { creating.value = false }
 }
 
 async function deleteBranch () {
   if (isLocalRepo.value && localDir.value) { await deleteLocalBranch(); return }
-  if (branches.value.length <= 1) { alert('至少保留一个分支'); return }
+  if (branches.value.length <= 1) { alert(t('repoDetail.atLeastOneBranch')); return }
   deleting.value = true
   const owner = props.repo.owner?.login || props.repo.full_name?.split('/')[0]
   try {
@@ -3495,7 +3588,7 @@ async function deleteBranch () {
     await loadBranches()
     selectedBranch.value = branches.value[0]?.name || 'main'
     await loadContent()
-  } catch (e) { alert('删除失败: ' + (e.message || JSON.stringify(e))) }
+  } catch (e) { alert(t('repoDetail.deleteFailed', { msg: e.message || JSON.stringify(e) })) }
   finally { deleting.value = false }
 }
 
@@ -3510,7 +3603,7 @@ async function doMerge () {
       body: { base: selectedBranch.value, head: mergeSource.value, message: `Merge ${mergeSource.value} into ${selectedBranch.value}` }
     })
     showMerge.value = false; await loadContent()
-  } catch (e) { alert('合并失败: ' + (e.message || JSON.stringify(e))) }
+  } catch (e) { alert(t('repoDetail.mergeFailed') + ': ' + (e.message || JSON.stringify(e))) }
   finally { merging.value = false }
 }
 
@@ -3547,11 +3640,16 @@ watch(localDirtyFiles, async (list) => {
 }, { deep: true })
 
 onMounted(async () => {
+  document.addEventListener('click', onDocClick)
   await loadBranches()
   await loadContent()
   await fetchCommits()
   // 并行探测当前账号对该仓库的管理权限
   loadRepoPermissions()
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocClick)
 })
 </script>
 
@@ -3577,7 +3675,7 @@ onMounted(async () => {
 
 /* ============== 顶部工具栏 ============== */
 .detail-top {
-  display: flex; align-items: center; gap: 14px; padding: 12px 52px 12px 20px;
+  display: flex; align-items: center; gap: 14px; padding: 12px 24px 12px 24px;
   background: var(--header-bg);
   color: var(--header-text); border-bottom: 1px solid var(--border);
 }
@@ -3627,7 +3725,7 @@ onMounted(async () => {
 .popover-btn:hover:not(:disabled) { background: var(--bg-inset); color: var(--success); }
 .popover-btn:disabled { opacity: .4; cursor: not-allowed; }
 
-.top-actions { display: flex; gap: 10px; margin-left: 20px; }
+.top-actions { display: flex; gap: 10px; margin-left: auto; align-items: center; }
 .btn-action {
   background: var(--border); color: var(--text-secondary); border: 1px solid var(--border-strong); padding: 8px 14px;
   border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500;
@@ -3637,6 +3735,24 @@ onMounted(async () => {
 .btn-action.primary { background: var(--success); border-color: var(--success); color: var(--on-accent); }
 .btn-action.primary:hover:not(:disabled) { background: var(--success-hover); }
 .btn-action.primary-ghost { background: transparent; border-color: var(--success); color: var(--success); }
+
+/* 主题/语言工具按钮（top-actions 末尾，更小的图标按钮） */
+.btn-tool {
+  width: 34px; height: 34px; padding: 0; font-size: 16px; display: inline-flex; align-items: center; justify-content: center;
+}
+.detail-lang-switch { position: relative; }
+.detail-lang-switch .lang-menu {
+  position: absolute; top: calc(100% + 6px); right: 0; left: auto; bottom: auto;
+  min-width: 140px; z-index: 9999;
+  background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 6px;
+  box-shadow: 0 8px 24px var(--shadow); overflow: hidden;
+}
+.detail-lang-switch .lang-item {
+  padding: 8px 14px; font-size: 13px; cursor: pointer; color: var(--text-secondary);
+  transition: background .12s; line-height: 1.5;
+}
+.detail-lang-switch .lang-item:hover { background: var(--border); color: var(--accent); }
+.detail-lang-switch .lang-item.active { background: var(--border-strong); color: var(--accent); font-weight: 600; }
 .btn-action.primary-ghost:hover:not(:disabled) { background: var(--success); color: var(--on-accent); }
 .btn-action:disabled { opacity: .5; cursor: not-allowed; }
 .count-badge {
@@ -4325,6 +4441,12 @@ onMounted(async () => {
   border-radius: 4px; color: var(--text-muted); cursor: pointer;
 }
 .group-add-all:hover { border-color: var(--success); color: var(--success); }
+.group-unstage-all {
+  font-size: 11px; font-weight: 500; padding: 3px 10px;
+  background: transparent; border: 1px solid var(--border);
+  border-radius: 4px; color: var(--text-muted); cursor: pointer;
+}
+.group-unstage-all:hover { border-color: var(--success); color: var(--success); }
 
 .change-item.staged { background: rgba(63,185,80,.06); }
 .change-item.staged:hover { background: rgba(63,185,80,.12); }
@@ -4490,7 +4612,7 @@ onMounted(async () => {
 
 /* 主区 */
 .gl-main { flex: 1; overflow: auto; min-width: 0; background: var(--bg); }
-.gl-main-inner { max-width: 1240px; margin: 0 auto; padding: 14px 24px 60px; }
+.gl-main-inner { max-width: none; width: 100%; margin: 0 auto; padding: 14px 24px 60px; }
 
 /* 面包屑 */
 .gl-crumbs-bar {
@@ -4607,9 +4729,15 @@ onMounted(async () => {
   margin-bottom: 16px; cursor: pointer;
 }
 .gl-latest-commit:hover { border-color: var(--border-strong); box-shadow: 0 1px 4px var(--shadow); }
+.gl-avatar {
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; background: var(--bg-inset); color: var(--text-muted);
+  overflow: hidden; position: relative;
+}
+.gl-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
+.gl-avatar .avatar-init { font-weight: 600; line-height: 1; }
 .gl-commit-avatar {
-  width: 32px; height: 32px; flex: 0 0 32px; border-radius: 50%; background: var(--bg-inset);
-  color: var(--text-muted); display: flex; align-items: center; justify-content: center; font-size: 14px;
+  width: 32px; height: 32px; flex: 0 0 32px; font-size: 14px;
 }
 .gl-latest-main { min-width: 0; flex: 1; }
 .gl-latest-msg {
@@ -4700,7 +4828,7 @@ onMounted(async () => {
 .gl-seg-btn.active { background: var(--bg-inset); color: var(--text-strong); font-weight: 600; }
 
 /* 代码区（跟随主题） */
-.gl-code-card { background: var(--code-bg); border-top: 1px solid var(--border); overflow: hidden; }
+.gl-code-card { background: var(--code-bg); border-top: 1px solid var(--border); overflow: hidden; display: flex; flex-direction: column; }
 .gl-code-view { display: flex; align-items: stretch; overflow: auto; flex: 1; min-height: calc(100vh - 240px); max-height: calc(100vh - 240px); background: var(--code-bg); }
 .gl-code-gutter {
   flex: 0 0 auto; min-width: 52px; padding: 12px 0; background: var(--code-gutter-bg);
@@ -4759,7 +4887,7 @@ onMounted(async () => {
 .gl-group-count { font-size: 12px; color: var(--text-muted); font-weight: 400; }
 .gl-commit-row { display: flex; gap: 12px; padding: 12px 16px; cursor: pointer; align-items: flex-start; }
 .gl-commit-row:hover { background: var(--bg-hover); }
-.gl-commit-ico { width: 18px; text-align: center; color: var(--text-muted); font-size: 13px; flex-shrink: 0; margin-top: 2px; }
+.gl-commit-ico { width: 20px; height: 20px; font-size: 11px; flex-shrink: 0; margin-top: 2px; }
 .gl-commit-main { flex: 1; min-width: 0; }
 .gl-commit-msg {
   font-size: 14px; font-weight: 600; color: var(--text-strong); line-height: 1.4;
@@ -4838,7 +4966,7 @@ onMounted(async () => {
 .gl-branch-name { font-family: Consolas, Monaco, monospace; font-size: 13px; color: var(--text); }
 .gl-branch-actions { display: flex; gap: 8px; }
 .gl-tag-list { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
-.gl-tag-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.gl-tag-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
 .gl-tag-row:last-child { border-bottom: none; }
 .gl-tag-ico { font-size: 16px; }
 .gl-tag-main { flex: 1; min-width: 0; }
@@ -4853,9 +4981,20 @@ onMounted(async () => {
 }
 .gl-badge.warn { background: rgba(212, 167, 44, 0.15); color: #d4a72c; border-color: rgba(212, 167, 44, 0.5); }
 .gl-release-body {
-  font-size: 12px; color: var(--text-muted); margin-top: 6px; line-height: 1.6;
-  white-space: pre-wrap; max-height: 56px; overflow: hidden;
+  font-size: 12px; color: var(--text-muted); margin: 6px 0 0 0 !important; line-height: 1.6;
+  max-height: 56px; overflow: hidden; overflow-wrap: break-word; word-break: break-word;
+  max-width: none !important;
 }
+.gl-release-body.markdown-body p,
+.gl-release-body.markdown-body h1,
+.gl-release-body.markdown-body h2,
+.gl-release-body.markdown-body h3,
+.gl-release-body.markdown-body ul,
+.gl-release-body.markdown-body ol,
+.gl-release-body.markdown-body blockquote {
+  margin: 0 0 4px !important;
+}
+.gl-release-body.markdown-body *:last-child { margin-bottom: 0 !important; }
 .gl-icon-act {
   width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
   background: transparent; border: none; border-radius: 4px; color: var(--text-muted);
@@ -5009,4 +5148,14 @@ onMounted(async () => {
   border-radius: 999px; padding: 0 7px; font-size: 11px; font-weight: 600; line-height: 18px;
 }
 .gl-sidebar.collapsed .nav-count-badge { display: none; }
+
+/* Toast */
+.gl-toast {
+  position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%);
+  background: var(--bg-elevated, #1f2937); color: var(--text, #fff);
+  border: 1px solid var(--border); border-radius: 8px; padding: 10px 22px;
+  font-size: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.3); z-index: 9999;
+}
+.toast-fade-enter-active, .toast-fade-leave-active { transition: opacity .2s, transform .2s; }
+.toast-fade-enter-from, .toast-fade-leave-to { opacity: 0; transform: translateX(-50%) translateY(12px); }
 </style>

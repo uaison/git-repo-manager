@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>更新日志 · Git Repo Manager</title>
+<style>
+  :root {
+    --bg: #ffffff; --bg-soft: #f6f8fa; --border: #d0d7de;
+    --text: #1f2328; --text-secondary: #59636e; --text-muted: #818b98;
+    --accent: #0969da; --accent-soft: #ddf4ff;
+    --code-bg: #f6f8fa;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --bg-soft: #161b22; --border: #30363d;
+      --text: #e6edf3; --text-secondary: #9198a1; --text-muted: #6e7681;
+      --accent: #4493f8; --accent-soft: #0c2d6b;
+      --code-bg: #161b22;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; padding: 32px 24px 64px;
+    background: var(--bg); color: var(--text);
+    font: 14px/1.75 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .tagline { color: var(--text-muted); margin: 0 0 28px; }
+  h2.ver-section {
+    font-size: 18px; margin: 36px 0 10px; padding-top: 18px;
+    border-top: 1px solid var(--border); scroll-margin-top: 20px;
+  }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p, li { color: var(--text-secondary); }
+  ul { padding-left: 22px; }
+  li { margin: 3px 0; }
+  .version-header {
+    display: flex; align-items: baseline; gap: 12px;
+    padding-bottom: 8px; border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .version-tag {
+    font-size: 20px; font-weight: 700; color: var(--accent);
+    background: var(--accent-soft);
+    padding: 4px 12px; border-radius: 20px;
+  }
+  .version-date { color: var(--text-muted); font-size: 13px; }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 600;
+    padding: 2px 8px; border-radius: 10px; margin-right: 6px;
+  }
+  .badge-new { background: #1f6feb33; color: #1f6feb; }
+  .badge-fix { background: #23863633; color: #238636; }
+  .badge-improve { background: #9a670033; color: #9a6700; }
+  .badge-breaking { background: #cf222e33; color: #cf222e; }
+  a { color: var(--accent); text-decoration: none; cursor: pointer; }
+  a:hover { text-decoration: underline; }
+  code {
+    background: var(--code-bg); border: 1px solid var(--border); border-radius: 4px;
+    padding: 1px 5px; font-size: 12.5px; font-family: Consolas, Monaco, monospace;
+  }
+  .footer-note {
+    margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border);
+    color: var(--text-muted); font-size: 12.5px; text-align: center;
+  }
+  .lang-switch {
+    position: fixed; top: 12px; right: 16px; z-index: 10;
+  }
+  .lang-switch button {
+    background: var(--bg); color: var(--text-secondary);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 12px; font-size: 12.5px; cursor: pointer;
+  }
+  .lang-switch button:hover { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="lang-switch"><button onclick="location.href='release-notes.en.html'">English</button></div>
+<div class="wrap">
+  <h1>更新日志</h1>
+  <p class="tagline">Git Repo Manager 版本迭代记录 · Release Notes</p>
+
+  <!-- ============ v1.0.2 ============ -->
+  <h2 id="v1-0-2" class="ver-section">
+    <span class="version-header">
+      <span class="version-tag">v1.0.2</span>
+      <span class="version-date">2026-12-03</span>
+    </span>
+  </h2>
+
+  <h3>新功能</h3>
+  <ul>
+    <li><span class="badge badge-new">NEW</span>原生启动画面（Splash），420×320 无边框透明窗口，品牌色渐变背景</li>
+    <li><span class="badge badge-new">NEW</span>启动欢迎弹窗：根据 GitHub Release Notes 自动展示本次更新内容，支持中英双语分节</li>
+    <li><span class="badge badge-new">NEW</span>自动更新（electron-updater + GitHub Releases）：差分下载、进度显示、下载完成后一键安装</li>
+    <li><span class="badge badge-new">NEW</span>完整中英双语 i18n：界面所有文案均支持动态切换，包括 Electron 主进程菜单</li>
+    <li><span class="badge badge-new">NEW</span>帮助菜单动态反映更新状态：检查更新 / 下载进度 / 已下载 / 当前版本号</li>
+    <li><span class="badge badge-new">NEW</span>本地更新日志文档（release-notes.zh.html / release-notes.en.html），网络不通时也可查看</li>
+  </ul>
+
+  <h3>修复</h3>
+  <ul>
+    <li><span class="badge badge-fix">FIX</span>修复更新弹窗/欢迎弹窗完全不显示的问题（App.vue 缺少 modal 样式）</li>
+    <li><span class="badge badge-fix">FIX</span>修复 DevTools 在生产打包版本中被禁用的问题（devTools: true）</li>
+    <li><span class="badge badge-fix">FIX</span>修复自动检查更新在启动时弹 loading + 错误弹窗的问题（自动检查静默）</li>
+    <li><span class="badge badge-fix">FIX</span>修复所有外链（仓库链接、README、发布记录 markdown）在应用内打开的问题，统一走系统浏览器</li>
+    <li><span class="badge badge-fix">FIX</span>修复本地仓库 description 显示为硬编码"本地仓库"的问题</li>
+    <li><span class="badge badge-fix">FIX</span>修复主题/语言按钮不靠右、下拉菜单撑高布局的问题</li>
+    <li><span class="badge badge-fix">FIX</span>修复 Contributors 显示"X 位贡献者"但实际是贡献次数的语义错配</li>
+  </ul>
+
+  <h3>改进</h3>
+  <ul>
+    <li><span class="badge badge-improve">IMPROVE</span>Splash 窗口至少显示 1.5s，避免闪屏体验</li>
+    <li><span class="badge badge-improve">IMPROVE</span>NSIS 安装包支持桌面快捷方式创建</li>
+    <li><span class="badge badge-improve">IMPROVE</span>产品名/配置目录自动迁移（兼容早期版本目录）</li>
+    <li><span class="badge badge-improve">IMPROVE</span>欢迎弹窗 notes 网络失败时自动 fallback 到本地内嵌文案</li>
+    <li><span class="badge badge-improve">IMPROVE</span>HTTP 请求超时 30s + 友好中文错误提示（401/403/404/422）</li>
+  </ul>
+
+  <!-- ============ v1.0.1 ============ -->
+  <h2 id="v1-0-1" class="ver-section">
+    <span class="version-header">
+      <span class="version-tag">v1.0.1</span>
+      <span class="version-date">2026-11-25</span>
+    </span>
+  </h2>
+
+  <h3>新功能</h3>
+  <ul>
+    <li><span class="badge badge-new">NEW</span>三种登录方式：Personal Access Token 直接粘贴、OAuth Device Flow、OAuth 网页授权</li>
+    <li><span class="badge badge-new">NEW</span>OAuth 设置弹窗：内置 Client ID 获取指南，减少配置门槛</li>
+    <li><span class="badge badge-new">NEW</span>凭据加密存储：Windows DPAPI / macOS Keychain，升级时自动迁移旧明文 Token</li>
+    <li><span class="badge badge-new">NEW</span>本地仓库导入与管理：从任意目录识别 git 仓库并加入列表</li>
+    <li><span class="badge badge-new">NEW</span>Git 本地状态面板：暂存区/工作区/未追踪文件，支持暂存、还原、批量操作</li>
+  </ul>
+
+  <h3>修复</h3>
+  <ul>
+    <li><span class="badge badge-fix">FIX</span>修复配置文件被占用时应用崩溃（降级为内存存储）</li>
+    <li><span class="badge badge-fix">FIX</span>修复 HTTP 跨块 UTF-8 多字节字符被拆坏导致乱码</li>
+    <li><span class="badge badge-fix">FIX</span>修复 Token 写入鉴权 URL 时未做 URL encode 导致特殊字符失败</li>
+    <li><span class="badge badge-fix">FIX</span>修复拉取/推送命令 exitCode 非零但 stdout 为空时错误信息丢失</li>
+  </ul>
+
+  <h3>改进</h3>
+  <ul>
+    <li><span class="badge badge-improve">IMPROVE</span>Git 操作失败时给出中文友好提示（推送认证失败、拉取冲突、仓库不存在等）</li>
+    <li><span class="badge badge-improve">IMPROVE</span>提交面板自动生成 commit message（改动文件摘要 + diff 概览）</li>
+    <li><span class="badge badge-improve">IMPROVE</span>Git 命令 windowsHide: true，避免操作时弹出终端黑窗口</li>
+  </ul>
+
+  <!-- ============ v1.0.0 ============ -->
+  <h2 id="v1-0-0" class="ver-section">
+    <span class="version-header">
+      <span class="version-tag">v1.0.0</span>
+      <span class="version-date">2026-11-24</span>
+    </span>
+  </h2>
+
+  <h3>首发特性</h3>
+  <ul>
+    <li>✨ GitHub 仓库浏览：远程仓库列表、星标、热门仓库分页浏览</li>
+    <li>✨ 仓库详情页：概览、文件树、README Markdown 渲染、提交历史、分支管理</li>
+    <li>✨ Git 本地集成：clone、pull、push、fetch、branch、tag、log、commit</li>
+    <li>✨ GitHub Release 浏览与下载：草稿/预发布/正式发布分类展示</li>
+    <li>✨ Contributors 贡献者统计与活动时间线</li>
+    <li>✨ 主题切换：亮色 / 暗色 / 跟随系统</li>
+    <li>✨ Electron + Vue3 架构，原生桌面应用体验</li>
+  </ul>
+
+  <div class="footer-note">
+    © 2026 Uaison · Git Repo Manager ·
+    <a href="https://github.com/uaison/git-repo-manager/releases">查看全部版本 →</a>
+  </div>
+</div>
+
+<script>
+  // 拦截所有外链 <a> 点击，通过宿主应用打开
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a');
+    if (!a) return;
+    var href = a.getAttribute('href') || '';
+    if (/^https?:\/\//i.test(href)) {
+      e.preventDefault();
+      // 通过 postMessage 通知主进程 shell.openExternal
+      if (window.electronAPI && window.electronAPI.openExternal) {
+        window.electronAPI.openExternal(href).catch(function () {});
+      } else {
+        // 回退：shell.openExternal 会被主窗口拦截
+        var link = document.createElement('a');
+        link.href = href;
+        link.target = '_blank';
+        link.click();
+      }
+    }
+  }, false);
+
+  // 如果 URL 带 hash，平滑滚动到对应版本
+  (function () {
+    if (location.hash) {
+      setTimeout(function () {
+        var el = document.querySelector(location.hash);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    }
+  })();
+</script>
+</body>
+</html>

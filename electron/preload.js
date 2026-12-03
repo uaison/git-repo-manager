@@ -34,6 +34,31 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
   openPath: (target) => ipcRenderer.invoke('shell:openPath', target),
   openHelp: (hash) => ipcRenderer.invoke('app:openHelp', hash),
+  openReleaseNotes: (versionHash) => ipcRenderer.invoke('app:openReleaseNotes', versionHash || ''),
+
+  // 应用版本和语言
+  getVersion: () => ipcRenderer.invoke('app:getVersion'),
+  setLanguage: (lang) => ipcRenderer.invoke('app:setLanguage', lang),
+  getLanguage: () => ipcRenderer.invoke('app:getLanguage'),
+
+  // 更新后欢迎弹窗
+  getLastSeenVersion: () => ipcRenderer.invoke('app:getLastSeenVersion'),
+  setLastSeenVersion: (ver) => ipcRenderer.invoke('app:setLastSeenVersion', ver),
+
+  // 自动更新
+  checkUpdate: () => ipcRenderer.invoke('updater:check'),
+  downloadUpdate: () => ipcRenderer.invoke('updater:download'),
+  installUpdate: () => ipcRenderer.invoke('updater:install'),
+  onUpdateStatus: (handler) => {
+    const listener = (_e, data) => handler(data)
+    ipcRenderer.on('updater:status', listener)
+    return () => ipcRenderer.removeListener('updater:status', listener)
+  },
+  onUpdateProgress: (handler) => {
+    const listener = (_e, data) => handler(data)
+    ipcRenderer.on('updater:progress', listener)
+    return () => ipcRenderer.removeListener('updater:progress', listener)
+  },
 
   // 本地 Git 状态（仅本地操作，不走网络）
   gitStatus: (dir) => ipcRenderer.invoke('git:status', dir),
@@ -60,11 +85,19 @@ contextBridge.exposeInMainWorld('electronAPI', {
   gitPull: (dir, branch, rebase) => ipcRenderer.invoke('git:pull', { dir, branch, rebase }),
   gitFetch: (dir) => ipcRenderer.invoke('git:fetch', dir),
   gitLog: (dir, opts) => ipcRenderer.invoke('git:log', { dir, ...(opts || {}) }),
+  gitRemote: (dir) => ipcRenderer.invoke('git:remote', dir),
 
   // 应用菜单动作
   onMenuAction: (handler) => {
     const listener = (_e, action, payload) => handler(action, payload)
     ipcRenderer.on('menu:action', listener)
     return () => ipcRenderer.removeListener('menu:action', listener)
+  },
+
+  // 语言切换事件
+  onLanguageChange: (handler) => {
+    const listener = (_e, lang) => handler(lang)
+    ipcRenderer.on('lang:changed', listener)
+    return () => ipcRenderer.removeListener('lang:changed', listener)
   }
 })

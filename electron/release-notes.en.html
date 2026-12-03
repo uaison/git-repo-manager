@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Release Notes · Git Repo Manager</title>
+<style>
+  :root {
+    --bg: #ffffff; --bg-soft: #f6f8fa; --border: #d0d7de;
+    --text: #1f2328; --text-secondary: #59636e; --text-muted: #818b98;
+    --accent: #0969da; --accent-soft: #ddf4ff;
+    --code-bg: #f6f8fa;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --bg-soft: #161b22; --border: #30363d;
+      --text: #e6edf3; --text-secondary: #9198a1; --text-muted: #6e7681;
+      --accent: #4493f8; --accent-soft: #0c2d6b;
+      --code-bg: #161b22;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; padding: 32px 24px 64px;
+    background: var(--bg); color: var(--text);
+    font: 14px/1.75 -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .tagline { color: var(--text-muted); margin: 0 0 28px; }
+  h2.ver-section {
+    font-size: 18px; margin: 36px 0 10px; padding-top: 18px;
+    border-top: 1px solid var(--border); scroll-margin-top: 20px;
+  }
+  h3 { font-size: 15px; margin: 18px 0 6px; }
+  p, li { color: var(--text-secondary); }
+  ul { padding-left: 22px; }
+  li { margin: 3px 0; }
+  .version-header {
+    display: flex; align-items: baseline; gap: 12px;
+    padding-bottom: 8px; border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .version-tag {
+    font-size: 20px; font-weight: 700; color: var(--accent);
+    background: var(--accent-soft);
+    padding: 4px 12px; border-radius: 20px;
+  }
+  .version-date { color: var(--text-muted); font-size: 13px; }
+  .badge {
+    display: inline-block; font-size: 11px; font-weight: 600;
+    padding: 2px 8px; border-radius: 10px; margin-right: 6px;
+  }
+  .badge-new { background: #1f6feb33; color: #1f6feb; }
+  .badge-fix { background: #23863633; color: #238636; }
+  .badge-improve { background: #9a670033; color: #9a6700; }
+  .badge-breaking { background: #cf222e33; color: #cf222e; }
+  a { color: var(--accent); text-decoration: none; cursor: pointer; }
+  a:hover { text-decoration: underline; }
+  code {
+    background: var(--code-bg); border: 1px solid var(--border); border-radius: 4px;
+    padding: 1px 5px; font-size: 12.5px; font-family: Consolas, Monaco, monospace;
+  }
+  .footer-note {
+    margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border);
+    color: var(--text-muted); font-size: 12.5px; text-align: center;
+  }
+  .lang-switch {
+    position: fixed; top: 12px; right: 16px; z-index: 10;
+  }
+  .lang-switch button {
+    background: var(--bg); color: var(--text-secondary);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 4px 12px; font-size: 12.5px; cursor: pointer;
+  }
+  .lang-switch button:hover { border-color: var(--accent); color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="lang-switch"><button onclick="location.href='release-notes.zh.html'">简体中文</button></div>
+<div class="wrap">
+  <h1>Release Notes</h1>
+  <p class="tagline">Git Repo Manager version history</p>
+
+  <!-- ============ v1.0.2 ============ -->
+  <h2 id="v1-0-2" class="ver-section">
+    <span class="version-header">
+      <span class="version-tag">v1.0.2</span>
+      <span class="version-date">2026-12-03</span>
+    </span>
+  </h2>
+
+  <h3>New Features</h3>
+  <ul>
+    <li><span class="badge badge-new">NEW</span>Native splash screen: 420×320 frameless transparent window with brand gradient background</li>
+    <li><span class="badge badge-new">NEW</span>Welcome modal on launch: auto-displays release notes from GitHub Release body, with ZH/EN bilingual section detection</li>
+    <li><span class="badge badge-new">NEW</span>Auto-updater (electron-updater + GitHub Releases): differential download, progress bar, one-click install</li>
+    <li><span class="badge badge-new">NEW</span>Full ZH/EN i18n: all UI text dynamically switchable, including the Electron native menu</li>
+    <li><span class="badge badge-new">NEW</span>Help menu reflects updater state live: checking / downloading / downloaded / current version</li>
+    <li><span class="badge badge-new">NEW</span>Local release notes files (release-notes.zh.html / release-notes.en.html) — viewable even when offline</li>
+  </ul>
+
+  <h3>Fixes</h3>
+  <ul>
+    <li><span class="badge badge-fix">FIX</span>Updater/welcome modals never showed (missing modal CSS class definitions in App.vue)</li>
+    <li><span class="badge badge-fix">FIX</span>DevTools disabled in production builds (devTools was set to false when packaged)</li>
+    <li><span class="badge badge-fix">FIX</span>Auto-update at app start was spamming loading + error popups — now silent</li>
+    <li><span class="badge badge-fix">FIX</span>All external links (Repo GitHub buttons, README, release notes markdown) now open in system browser</li>
+    <li><span class="badge badge-fix">FIX</span>Local repo description showing hardcoded placeholder</li>
+    <li><span class="badge badge-fix">FIX</span>Theme/lang buttons not right-aligned; dropdown expanding layout</li>
+    <li><span class="badge badge-fix">FIX</span>Contributors label mismatch — was "X contributors" but value was total commits</li>
+  </ul>
+
+  <h3>Improvements</h3>
+  <ul>
+    <li><span class="badge badge-improve">IMPROVE</span>Splash shown at least 1.5 s to avoid flash</li>
+    <li><span class="badge badge-improve">IMPROVE</span>NSIS installer creates desktop shortcut</li>
+    <li><span class="badge badge-improve">IMPROVE</span>Automatic product/config directory migration from older versions</li>
+    <li><span class="badge badge-improve">IMPROVE</span>Welcome modal notes fallback to embedded ZH/EN copy when GitHub API is unreachable</li>
+    <li><span class="badge badge-improve">IMPROVE</span>30 s HTTP timeout + friendly error messages (401/403/404/422)</li>
+  </ul>
+
+  <!-- ============ v1.0.1 ============ -->
+  <h2 id="v1-0-1" class="ver-section">
+    <span class="version-header">
+      <span class="version-tag">v1.0.1</span>
+      <span class="version-date">2026-11-25</span>
+    </span>
+  </h2>
+
+  <h3>New Features</h3>
+  <ul>
+    <li><span class="badge badge-new">NEW</span>Three login methods: PAT paste, OAuth Device Flow, OAuth Web Auth</li>
+    <li><span class="badge badge-new">NEW</span>OAuth settings modal with built-in Client ID guide to lower configuration barrier</li>
+    <li><span class="badge badge-new">NEW</span>Encrypted credentials: Windows DPAPI / macOS Keychain, auto-migrates old plaintext tokens on first run</li>
+    <li><span class="badge badge-new">NEW</span>Import and manage local repositories — scans any git directory and adds to list</li>
+    <li><span class="badge badge-new">NEW</span>Local Git changes panel: staging area / worktree / untracked files with stage, restore, and batch actions</li>
+  </ul>
+
+  <h3>Fixes</h3>
+  <ul>
+    <li><span class="badge badge-fix">FIX</span>Config file write failure crashing the app — degraded to in-memory storage</li>
+    <li><span class="badge badge-fix">FIX</span>HTTP response UTF-8 multibyte characters corrupted when split across chunk boundaries</li>
+    <li><span class="badge badge-fix">FIX</span>Token in auth URL not URL-encoded causing special characters to fail authentication</li>
+    <li><span class="badge badge-fix">FIX</span>Push/pull error messages lost when exit code was non-zero but stdout was empty</li>
+  </ul>
+
+  <h3>Improvements</h3>
+  <ul>
+    <li><span class="badge badge-improve">IMPROVE</span>Chinese-friendly error text for Git failures (auth, conflicts, missing repos)</li>
+    <li><span class="badge badge-improve">IMPROVE</span>Commit panel auto-generates message from changed files + diff summary</li>
+    <li><span class="badge badge-improve">IMPROVE</span>Git commands run with windowsHide: true — no terminal pop-ups on each operation</li>
+  </ul>
+
+  <!-- ============ v1.0.0 ============ -->
+  <h2 id="v1-0-0" class="ver-section">
+    <span class="version-header">
+      <span class="version-tag">v1.0.0</span>
+      <span class="version-date">2026-11-24</span>
+    </span>
+  </h2>
+
+  <h3>Initial Release</h3>
+  <ul>
+    <li>✨ GitHub repository browser: remote repos, starred, trending repositories with paginated view</li>
+    <li>✨ Repository detail page: overview, file tree, README Markdown rendering, commit history, branch management</li>
+    <li>✨ Local Git integration: clone, pull, push, fetch, branch, tag, log, commit</li>
+    <li>✨ GitHub Releases browser with draft / prerelease / release classification</li>
+    <li>✨ Contributors stats and activity timeline</li>
+    <li>✨ Theme switching: light / dark / follow system</li>
+    <li>✨ Electron + Vue 3 architecture for a native desktop experience</li>
+  </ul>
+
+  <div class="footer-note">
+    © 2026 Uaison · Git Repo Manager ·
+    <a href="https://github.com/uaison/git-repo-manager/releases">All releases →</a>
+  </div>
+</div>
+
+<script>
+  // Intercept all external <a> clicks and open via host app
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a');
+    if (!a) return;
+    var href = a.getAttribute('href') || '';
+    if (/^https?:\/\//i.test(href)) {
+      e.preventDefault();
+      if (window.electronAPI && window.electronAPI.openExternal) {
+        window.electronAPI.openExternal(href).catch(function () {});
+      } else {
+        var link = document.createElement('a');
+        link.href = href;
+        link.target = '_blank';
+        link.click();
+      }
+    }
+  }, false);
+
+  // Smooth-scroll to the target version if URL has a hash
+  (function () {
+    if (location.hash) {
+      setTimeout(function () {
+        var el = document.querySelector(location.hash);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    }
+  })();
+</script>
+</body>
+</html>

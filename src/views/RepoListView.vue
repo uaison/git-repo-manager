@@ -1,40 +1,54 @@
 <template>
-  <div class="repo-list">
+  <div :key="locale" class="repo-list">
     <header class="top-bar">
       <div class="brand">
         <img src="../assets/logo.png" alt="logo" class="brand-img" />
-        <span class="title">Git Repo Manager</span>
+        <span class="title">{{ t('repoList.brandTitle') }}</span>
       </div>
       <div class="user-info">
         <span class="username">@{{ username }}</span>
-        <button class="btn-logout" @click="logout">退出</button>
+        <button class="btn-logout" @click="logout">{{ t('common.logout') }}</button>
+        <div class="header-tools">
+          <button class="theme-toggle" :title="themeTitle" @click="onToggleTheme">
+            <span>{{ themeIcon }}</span>
+          </button>
+          <div class="lang-switch">
+            <button class="lang-btn" @click="langOpen = !langOpen" :title="t('common.language')">
+              🌐
+            </button>
+            <div v-if="langOpen" class="lang-menu">
+              <div :class="['lang-item', { active: locale === 'zh' }]" @click="setLanguage('zh')">{{ t('common.languageZh') }}</div>
+              <div :class="['lang-item', { active: locale === 'en' }]" @click="setLanguage('en')">{{ t('common.languageEn') }}</div>
+            </div>
+          </div>
+        </div>
       </div>
     </header>
 
     <div class="tabs">
-      <button :class="['tab', activeTab === 'mine' ? 'active' : '']" @click="switchTab('mine')">远程仓库<span v-if="tabCounts.mine !== null" class="tab-count">{{ tabCounts.mine }}</span></button>
-      <button :class="['tab', activeTab === 'local' ? 'active' : '']" @click="switchTab('local')">本地仓库<span v-if="tabCounts.local !== null" class="tab-count">{{ tabCounts.local }}</span></button>
-      <button :class="['tab', activeTab === 'starred' ? 'active' : '']" @click="switchTab('starred')">星标仓库<span v-if="tabCounts.starred !== null" class="tab-count">{{ tabCounts.starred }}</span></button>
-      <button :class="['tab', activeTab === 'popular' ? 'active' : '']" @click="switchTab('popular')">热门仓库<span v-if="tabCounts.popular !== null" class="tab-count">{{ tabCounts.popular }}</span></button>
+      <button :class="['tab', activeTab === 'mine' ? 'active' : '']" @click="switchTab('mine')">{{ t('repoList.remoteRepos') }}<span v-if="tabCounts.mine !== null" class="tab-count">{{ tabCounts.mine }}</span></button>
+      <button :class="['tab', activeTab === 'local' ? 'active' : '']" @click="switchTab('local')">{{ t('repoList.localRepos') }}<span v-if="tabCounts.local !== null" class="tab-count">{{ tabCounts.local }}</span></button>
+      <button :class="['tab', activeTab === 'starred' ? 'active' : '']" @click="switchTab('starred')">{{ t('repoList.starredRepos') }}<span v-if="tabCounts.starred !== null" class="tab-count">{{ tabCounts.starred }}</span></button>
+      <button :class="['tab', activeTab === 'popular' ? 'active' : '']" @click="switchTab('popular')">{{ t('repoList.popularRepos') }}<span v-if="tabCounts.popular !== null" class="tab-count">{{ tabCounts.popular }}</span></button>
       <div class="spacer"></div>
       <button
         class="btn-search btn-refresh"
         :disabled="loading"
-        :title="activeTab === 'local' ? '重新读取本地仓库列表与统计' : '重新从 GitHub 拉取仓库列表'"
+        :title="activeTab === 'local' ? t('repoList.refreshTipLocal') : t('repoList.refreshTipRemote')"
         @click="refreshList"
-      >{{ loading ? '刷新中...' : '🔄 刷新' }}</button>
-      <button class="btn-search" @click="openSearch">🔍 搜索</button>
+      >{{ loading ? t('repoList.refreshing') : t('repoList.refresh') }}</button>
+      <button class="btn-search" @click="openSearch">{{ t('repoList.search') }}</button>
     </div>
 
     <div v-if="searchKeyword" class="search-result-bar">
-      <span>搜索「{{ searchKeyword }}」共 {{ repos.length }} 个结果</span>
-      <button class="btn-clear-search" @click="clearSearch">返回列表</button>
+      <span>{{ t('repoList.searchResult', { kw: searchKeyword, count: repos.length }) }}</span>
+      <button class="btn-clear-search" @click="clearSearch">{{ t('repoList.backToList') }}</button>
     </div>
 
     <div class="content">
-      <div v-if="loading" class="loading">加载中...</div>
+      <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
       <div v-else-if="error" class="error">{{ error }}</div>
-      <div v-else-if="repos.length === 0" class="empty">暂无数据</div>
+      <div v-else-if="repos.length === 0" class="empty">{{ t('repoList.noData') }}</div>
       <div v-else class="repo-grid">
         <div
           v-for="repo in repos"
@@ -46,9 +60,9 @@
           <button
             v-if="repo._isLocal || activeTab === 'local'"
             class="btn-delete"
-            title="从列表移除（不会删除磁盘文件）"
+            :title="t('repoList.removeTip')"
             @click.stop="removeLocal(repo)"
-          >移除</button>
+          >{{ t('repoList.remove') }}</button>
           <div class="repo-header">
             <span class="owner">{{ repo.owner?.login || repo.full_name?.split('/')[0] }}</span>
             <span class="sep">/</span>
@@ -57,18 +71,18 @@
               v-if="repo.private === true || repo.private === false"
               class="vis-badge"
               :class="repo.private ? 'is-private' : 'is-public'"
-            >{{ repo.private ? '私有' : '公开' }}</span>
+            >{{ repo.private ? t('common.privacy') : t('common.public') }}</span>
           </div>
-          <div class="repo-desc">{{ repo.description || '暂无描述' }}</div>
+          <div class="repo-desc">{{ (repo._isLocal && !repo._descEnriched) ? '' : (repo.description || t('repoList.noDesc')) }}</div>
           <div class="repo-meta">
             <!-- 本地仓库：展示文件数 / 目录数 / 待提交改动 -->
             <template v-if="repo._isLocal">
-              <span class="meta">📄 {{ localStats[repo.id] ? localStats[repo.id].files : '…' }} 个文件</span>
-              <span class="meta">📁 {{ localStats[repo.id] ? localStats[repo.id].dirs : '…' }} 个目录</span>
+              <span class="meta">📄 {{ localStats[repo.id] ? localStats[repo.id].files : '…' }} {{ t('repoList.files') }}</span>
+              <span class="meta">📁 {{ localStats[repo.id] ? localStats[repo.id].dirs : '…' }} {{ t('repoList.dirs') }}</span>
               <span
                 v-if="localStats[repo.id] && localStats[repo.id].pending"
                 class="pending-badge"
-              >待提交 {{ localStats[repo.id].pending }}</span>
+              >{{ t('repoList.pendingCommit', { count: localStats[repo.id].pending }) }}</span>
             </template>
             <template v-else>
               <span v-if="repo.language" class="lang">
@@ -77,42 +91,45 @@
               </span>
               <span class="meta">⭐ {{ formatCount(repo.stargazers_count) }}</span>
               <span class="meta">🍴 {{ formatCount(repo.forks_count) }}</span>
-              <span v-if="repo.pushed_at || repo.updated_at" class="meta">更新 {{ formatDate(repo.pushed_at || repo.updated_at) }}</span>
+              <span v-if="repo.pushed_at || repo.updated_at" class="meta">{{ t('repoList.updatedAt', { time: formatDate(repo.pushed_at || repo.updated_at) }) }}</span>
             </template>
           </div>
-          <div v-if="repo._localPath" class="local-badge">📁 本地: {{ repo._localPath }}</div>
+          <div v-if="repo._localPath" class="local-badge" :title="repo._localPath">📁 {{ t('repoList.localRepoBadge') }}</div>
         </div>
       </div>
     </div>
 
     <div class="bottom-bar">
-      <span v-if="displayTotal">共 {{ displayTotal }} 个仓库</span>
-      <span v-if="lastRefresh && !searchKeyword" class="refresh-at">更新于 {{ formatClock(lastRefresh) }}</span>
+      <span class="copyright">{{ t('repoList.footerCopyright') }}</span>
+      <span v-if="appVersion" class="version-tag">{{ t('repoList.footerDesktop', { version: appVersion }) }}</span>
+      <span class="bar-divider">|</span>
+      <span v-if="displayTotal">{{ t('repoList.totalRepos', { count: displayTotal }) }}</span>
+      <span v-if="lastRefresh && !searchKeyword" class="refresh-at">{{ t('repoList.updatedAt', { time: formatClock(lastRefresh) }) }}</span>
       <div v-if="!searchKeyword && pageCount > 1" class="pager">
-        <button class="pager-btn" :disabled="page <= 1 || loading" @click="goPage(page - 1)">‹ 上一页</button>
+        <button class="pager-btn" :disabled="page <= 1 || loading" @click="goPage(page - 1)">{{ t('repoList.prevPage') }}</button>
         <span class="pager-info">{{ page }} / {{ pageCount }}</span>
-        <button class="pager-btn" :disabled="page >= pageCount || loading" @click="goPage(page + 1)">下一页 ›</button>
+        <button class="pager-btn" :disabled="page >= pageCount || loading" @click="goPage(page + 1)">{{ t('repoList.nextPage') }}</button>
       </div>
       <span class="spacer"></span>
-      <button v-if="activeTab !== 'local'" class="btn-import" @click="openCreate">➕ 新建仓库</button>
-      <button class="btn-import" @click="openManage">⚙️ 管理</button>
-      <button v-if="activeTab === 'local'" class="btn-import" @click="importLocal">➕ 导入本地仓库</button>
+      <button v-if="activeTab !== 'local'" class="btn-import" @click="openCreate">{{ t('repoList.createRepo') }}</button>
+      <button class="btn-import" @click="openManage">{{ t('repoList.manage') }}</button>
+      <button v-if="activeTab === 'local'" class="btn-import" @click="importLocal">{{ t('repoList.importLocal') }}</button>
     </div>
 
     <!-- 搜索仓库 -->
     <div v-if="showSearch" class="modal-mask" @click.self="showSearch = false">
       <div class="modal search-modal">
-        <h3>🔍 搜索{{ activeTabLabel }}仓库</h3>
-        <p class="modal-desc">仅搜索当前标签页（{{ activeTabLabel }}仓库）的数据，支持仓库名、描述与关键字，例如 vue、electron、rust。</p>
+        <h3>{{ t('repoList.searchModalTitle', { tab: activeTabLabel }) }}</h3>
+        <p class="modal-desc">{{ t('repoList.searchModalDesc', { tab: activeTabLabel }) }}</p>
         <input
           ref="searchInput"
           v-model="searchQ"
-          placeholder="输入关键字后回车搜索"
+          :placeholder="t('repoList.searchPlaceholder')"
           @keyup.enter="doSearch"
         />
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showSearch = false">取消</button>
-          <button class="btn-primary" :disabled="!searchQ.trim()" @click="doSearch">搜索</button>
+          <button class="btn-secondary" @click="showSearch = false">{{ t('common.cancel') }}</button>
+          <button class="btn-primary" :disabled="!searchQ.trim()" @click="doSearch">{{ t('repoList.search') }}</button>
         </div>
       </div>
     </div>
@@ -120,23 +137,23 @@
     <!-- 新建仓库 -->
     <div v-if="showCreate" class="modal-mask" @click.self="showCreate = false">
       <div class="modal">
-        <h3>➕ 新建仓库</h3>
-        <p class="modal-desc">将在 GitHub 账号下创建仓库，可选择同时克隆到本地。</p>
-        <label>仓库名称</label>
-        <input v-model="createForm.name" placeholder="my-new-repo" />
-        <label>描述（可选）</label>
-        <input v-model="createForm.description" placeholder="仓库描述" />
+        <h3>{{ t('repoList.createModalTitle') }}</h3>
+        <p class="modal-desc">{{ t('repoList.createModalDesc') }}</p>
+        <label>{{ t('repoList.repoName') }}</label>
+        <input v-model="createForm.name" :placeholder="t('repoList.repoNamePlaceholder')" />
+        <label>{{ t('repoList.descOptional') }}</label>
+        <input v-model="createForm.description" :placeholder="t('repoList.descPlaceholder')" />
         <label class="check-row">
           <input v-model="createForm.isPrivate" type="checkbox" />
-          <span>私有仓库</span>
+          <span>{{ t('repoList.privateRepo') }}</span>
         </label>
         <label class="check-row">
           <input v-model="createForm.autoInit" type="checkbox" />
-          <span>初始化 README.md</span>
+          <span>{{ t('repoList.initReadme') }}</span>
         </label>
-        <label>.gitignore 模板</label>
+        <label>{{ t('repoList.gitignoreTemplate') }}</label>
         <select v-model="createForm.gitignore">
-          <option value="">不添加</option>
+          <option value="">{{ t('repoList.noGitignore') }}</option>
           <option value="Node">Node.js</option>
           <option value="Python">Python</option>
           <option value="Java">Java</option>
@@ -148,31 +165,31 @@
           <option value="Linux">Linux</option>
           <option value="Windows">Windows</option>
         </select>
-        <label>开源许可证</label>
+        <label>{{ t('repoList.openSourceLicense') }}</label>
         <select v-model="createForm.license">
-          <option value="">不添加</option>
+          <option value="">{{ t('repoList.noLicense') }}</option>
           <option value="mit">MIT</option>
           <option value="apache-2.0">Apache License 2.0</option>
           <option value="gpl-3.0">GNU GPL v3.0</option>
           <option value="bsd-3-clause">BSD 3-Clause</option>
           <option value="mpl-2.0">Mozilla Public License 2.0</option>
-          <option value="unlicense">The Unlicense（公共领域）</option>
+          <option value="unlicense">{{ t('repoList.publicDomain') }}</option>
         </select>
         <label class="check-row">
           <input v-model="createForm.cloneLocal" type="checkbox" />
-          <span>创建后克隆到本地</span>
+          <span>{{ t('repoList.cloneToLocal') }}</span>
         </label>
         <div v-if="createForm.cloneLocal" class="dir-row">
-          <input :value="createForm.dir || '(请选择目录)'" readonly />
-          <button class="btn-browse" @click="chooseCreateDir">浏览...</button>
+          <input :value="createForm.dir || t('repoList.pleaseSelectDir')" readonly />
+          <button class="btn-browse" @click="chooseCreateDir">{{ t('repoList.browse') }}</button>
         </div>
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showCreate = false">取消</button>
+          <button class="btn-secondary" @click="showCreate = false">{{ t('common.cancel') }}</button>
           <button
             class="btn-primary"
             :disabled="creating || !createForm.name.trim() || (createForm.cloneLocal && !createForm.dir)"
             @click="submitCreate"
-          >{{ creating ? '创建中...' : '创建' }}</button>
+          >{{ creating ? t('repoList.creating') : t('common.create') }}</button>
         </div>
       </div>
     </div>
@@ -180,44 +197,41 @@
     <!-- 管理仓库 -->
     <div v-if="showManage" class="modal-mask" @click.self="showManage = false">
       <div class="modal manage-modal">
-        <h3>⚙️ 管理仓库</h3>
-        <p class="modal-desc">当前页共 {{ repos.length }} 个仓库</p>
+        <h3>{{ t('repoList.manageModalTitle') }}</h3>
+        <p class="modal-desc">{{ t('repoList.manageModalDesc', { count: repos.length }) }}</p>
         <div class="manage-list">
-          <div v-if="!repos.length" class="manage-empty">暂无仓库</div>
+          <div v-if="!repos.length" class="manage-empty">{{ t('repoList.noRepos') }}</div>
           <div v-for="r in repos" :key="r.id || r.full_name" class="manage-row">
             <div class="manage-name">
               <b>{{ r.name }}</b>
-              <span class="manage-sub">{{ r._isLocal ? (r._localPath || '本地') : r.full_name }}</span>
+              <span class="manage-sub">{{ r._isLocal ? (r._localPath || t('repoList.localPlaceholder')) : r.full_name }}</span>
             </div>
             <div class="manage-actions">
-              <button v-if="r._isLocal && r._localPath" class="mini-btn" @click="openLocalDir(r)">打开目录</button>
+              <button v-if="r._isLocal && r._localPath" class="mini-btn" @click="openLocalDir(r)">{{ t('repoList.openDir') }}</button>
               <button v-if="r.owner?.login && !r._isLocal" class="mini-btn" @click="openOnGithub(r)">GitHub</button>
-              <button v-if="r._isLocal" class="mini-btn danger" @click="removeLocal(r)">移除记录</button>
-              <button v-else class="mini-btn danger" @click="deleteRemoteRepo(r)">删除远程</button>
+              <button v-if="r._isLocal" class="mini-btn danger" @click="removeLocal(r)">{{ t('repoList.deleteLocal') }}</button>
+              <button v-else class="mini-btn danger" @click="deleteRemoteRepo(r)">{{ t('repoList.deleteRemote') }}</button>
             </div>
           </div>
         </div>
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showManage = false">关闭</button>
+          <button class="btn-secondary" @click="showManage = false">{{ t('common.close') }}</button>
         </div>
       </div>
     </div>
     <!-- 删除远程仓库二次确认 -->
     <div v-if="showDelete" class="modal-mask" @click.self="showDelete = false">
       <div class="modal">
-        <h3>⚠️ 删除远程仓库</h3>
-        <p class="modal-desc">
-          该操作会永久删除 GitHub 上的 <b>{{ deleteTarget?.full_name }}</b>，无法恢复。<br>
-          请输入仓库名 <code>{{ deleteTarget?.name }}</code> 以确认：
-        </p>
+        <h3>{{ t('repoList.deleteModalTitle') }}</h3>
+        <p class="modal-desc" v-html="t('repoList.deleteModalDesc', { name: deleteTarget?.full_name, repoName: deleteTarget?.name })"></p>
         <input v-model="deleteInput" :placeholder="deleteTarget?.name" />
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showDelete = false">取消</button>
+          <button class="btn-secondary" @click="showDelete = false">{{ t('common.cancel') }}</button>
           <button
             class="btn-danger"
             :disabled="deleting || deleteInput.trim() !== deleteTarget?.name"
             @click="confirmDeleteRemote"
-          >{{ deleting ? '删除中...' : '确认删除' }}</button>
+          >{{ deleting ? t('repoList.deleting') : t('repoList.confirmDelete') }}</button>
         </div>
       </div>
     </div>
@@ -230,8 +244,33 @@ const repoListCache = { mine: null, starred: null, local: null, popular: null, t
 </script>
 
 <script setup>
-import { ref, reactive, onMounted, computed, watch, nextTick } from 'vue'
-import { getUserReposPage, getStarredReposPage, getUserRepoTotal, getStarredRepoTotal, getPopularRepos, createRepo, deleteRepo } from '../api/github.js'
+import { ref, reactive, onMounted, onBeforeUnmount, computed, watch, nextTick } from 'vue'
+import i18n from '../i18n/index.js'
+import { themeMode, cycleThemeMode } from '../theme.js'
+import { getUserReposPage, getStarredReposPage, getUserRepoTotal, getStarredRepoTotal, getPopularRepos, createRepo, deleteRepo, getRepo } from '../api/github.js'
+
+const t = (key, params) => i18n.t(key, params)
+const locale = ref(i18n.currentLocale)
+i18n.onLocaleChange((lang) => { locale.value = lang })
+
+const langOpen = ref(false)
+function setLanguage (lang) {
+  locale.value = lang
+  i18n.setLocale(lang)
+  window.electronAPI.setLanguage(lang).catch(() => {})
+  langOpen.value = false
+}
+const themeIcon = computed(() => ({ system: '🖥️', light: '☀️', dark: '🌙' }[themeMode.value]))
+const themeLabel = computed(() => ({ system: t('theme.system'), light: t('theme.light'), dark: t('theme.dark') }[themeMode.value]))
+const themeTitle = computed(() => t('theme.current', { label: themeLabel.value }))
+function onToggleTheme () { cycleThemeMode() }
+
+// 点击下拉框外部关闭
+function onDocClick (e) {
+  if (langOpen.value && !e.target.closest('.lang-switch')) {
+    langOpen.value = false
+  }
+}
 
 const props = defineProps({ username: String })
 const emit = defineEmits(['open-repo', 'logout'])
@@ -246,6 +285,7 @@ const searchQ = ref('')
 const searchKeyword = ref('')
 const searchInput = ref(null)
 const lastRefresh = ref(repoListCache.lastRefresh)
+const appVersion = ref('')
 
 // 分页：每页 30 条，tab 上展示各列表总数
 const PAGE_SIZE = 30
@@ -255,8 +295,13 @@ const total = ref(0)
 const tabCounts = reactive({ mine: null, starred: null, local: null, popular: null })
 const pageCount = computed(() => Math.max(1, Math.ceil((total.value || repos.value.length) / PAGE_SIZE)))
 const displayTotal = computed(() => searchKeyword.value ? repos.value.length : (total.value || repos.value.length))
-const tabLabels = { mine: '远程', local: '本地', starred: '星标', popular: '热门' }
-const activeTabLabel = computed(() => tabLabels[activeTab.value] || '')
+const tabLabels = computed(() => ({
+  mine: t('repoList.remoteRepos'),
+  local: t('repoList.localRepos'),
+  starred: t('repoList.starredRepos'),
+  popular: t('repoList.popularRepos'),
+}))
+const activeTabLabel = computed(() => tabLabels.value[activeTab.value] || '')
 
 const langColors = {
   JavaScript: '#f1e05a', TypeScript: '#3178c6', Vue: '#41b883', HTML: '#e34c26',
@@ -274,18 +319,18 @@ function formatDate (iso) {
   const d = new Date(iso)
   if (isNaN(d.getTime())) return ''
   const diff = Date.now() - d.getTime()   // 毫秒
-  if (diff < 0) return '刚刚'
+  if (diff < 0) return t('common.justNow')
   const sec = Math.floor(diff / 1000)
-  if (sec < 15) return '刚刚'
-  if (sec < 60) return `${sec} 秒前`
+  if (sec < 15) return t('common.justNow')
+  if (sec < 60) return t('common.secondsAgo', { sec })
   const min = Math.floor(sec / 60)
-  if (min < 60) return `${min} 分钟前`
+  if (min < 60) return t('common.minutesAgo', { min })
   const hour = Math.floor(min / 60)
-  if (hour < 24) return `${hour} 小时前`
+  if (hour < 24) return t('common.hoursAgo', { hour })
   const day = Math.floor(hour / 24)
-  if (day < 7) return `${day} 天前`
-  if (day < 30) return `${Math.floor(day / 7)} 周前`
-  if (day < 365) return `${Math.floor(day / 30)} 个月前`
+  if (day < 7) return t('common.daysAgo', { day })
+  if (day < 30) return t('common.weeksAgo', { week: Math.floor(day / 7) })
+  if (day < 365) return t('common.monthsAgo', { month: Math.floor(day / 30) })
   return d.toLocaleDateString()
 }
 
@@ -321,6 +366,36 @@ function applyCached (tab) {
   return true
 }
 
+// 从 git remote URL 解析 owner/repo（支持 HTTPS 和 SSH）
+function parseOwnerRepo (url) {
+  if (!url) return null
+  // HTTPS: https://github.com/owner/repo.git 或 https://github.com/owner/repo
+  let m = url.match(/github\.com[\/:]([^\/]+)\/([^\/\.]+?)(?:\.git)?$/)
+  if (m) return { owner: m[1], repo: m[2] }
+  // SSH: git@github.com:owner/repo.git
+  m = url.match(/@github\.com[:\/]([^\/]+)\/([^\/\.]+?)(?:\.git)?$/)
+  if (m) return { owner: m[1], repo: m[2] }
+  return null
+}
+
+// 后台为本地仓库列表填充远程仓库的真实 description（不阻塞 UI）
+async function enrichLocalWithRemoteDesc (items) {
+  for (const repo of items) {
+    if (!repo._isLocal || !repo._localPath || repo._descEnriched) continue
+    try {
+      const res = await window.electronAPI.gitRemote(repo._localPath)
+      if (!res?.ok) continue
+      const parsed = parseOwnerRepo(res.url)
+      if (!parsed) continue
+      const info = await getRepo(parsed.owner, parsed.repo)
+      if (info?.description) {
+        repo.description = info.description
+        repo._descEnriched = true
+      }
+    } catch { /* 忽略单条失败：无远程或非 GitHub */ }
+  }
+}
+
 async function loadRepos (force = false) {
   const tab = activeTab.value
   if (force) tabCache[tab] = null
@@ -348,6 +423,14 @@ async function fetchPage (p) {
       tot = all.length
       p = Math.min(Math.max(1, p), Math.max(1, Math.ceil(tot / PAGE_SIZE)))
       items = all.slice((p - 1) * PAGE_SIZE, p * PAGE_SIZE)
+      // 清除旧本地仓库硬编码的 "本地仓库" 描述，让 enrich 覆盖或显示 "暂无描述"
+      for (const r of items) {
+        if (r._isLocal && (!r.description || r.description === t('repoList.localRepoDesc') || r.description === 'Local repository')) {
+          r.description = ''
+        }
+      }
+      // 后台尝试从远程仓库获取真实 description，失败则保持空串（模板 fallback 到 noDesc）
+      enrichLocalWithRemoteDesc(items)
     } else if (tab === 'popular') {
       // 热门仓库取榜单前 60 条后本地分页
       const all = await getPopularRepos(60)
@@ -456,7 +539,7 @@ function formatErr (e) {
   let msg = e?.message || String(e)
   // Electron 会包装成 "Error invoking remote method 'api:request': <真正错误>"
   msg = msg.replace(/^Error invoking remote method '[^']+':\s*/, '')
-  return msg || '未知错误'
+  return msg || t('common.unknown')
 }
 
 function switchTab (tab) {
@@ -553,7 +636,7 @@ async function importLocal () {
     name,
     full_name: 'local/' + name,
     owner: { login: 'local' },
-    description: '本地仓库',
+    description: '',
     _localPath: dir,
     _isLocal: true
   }
@@ -568,7 +651,7 @@ async function importLocal () {
 }
 
 async function removeLocal (repo) {
-  const ok = window.confirm(`确定从列表移除本地仓库「${repo.name}」吗？\n\n仅移除列表记录，不会删除磁盘上的文件。`)
+  const ok = window.confirm(t('repoList.removeConfirm', { name: repo.name }))
   if (!ok) return
   const cfg = await window.electronAPI.getConfig()
   const list = (cfg.repositories || []).filter(r => r.id !== repo.id)
@@ -624,7 +707,7 @@ async function addLocalEntry (repo, dir) {
       name: repo.name,
       full_name: repo.full_name,
       owner: repo.owner || { login: props.username },
-      description: repo.description || '新建仓库',
+      description: repo.description || t('repoList.newRepoDesc'),
       _localPath: dir,
       _isLocal: true
     })
@@ -647,15 +730,15 @@ async function submitCreate () {
       ...(createForm.gitignore ? { gitignore_template: createForm.gitignore } : {}),
       ...(createForm.license ? { license_template: createForm.license } : {})
     })
-    let tip = `仓库 ${repo.full_name} 创建成功。`
+    let tip = t('repoList.createSuccess', { name: repo.full_name })
     if (createForm.cloneLocal && createForm.dir) {
       const target = createForm.dir.replace(/[\\/]+$/, '') + '\\' + repo.name
       const res = await window.electronAPI.gitClone({ remoteUrl: repo.clone_url, targetDir: target })
       if (res.ok) {
         await addLocalEntry(repo, target)
-        tip += `\n已克隆到 ${target}，并加入本地仓库列表。`
+        tip += '\n' + t('repoList.clonedToLocal', { dir: target })
       } else {
-        tip += `\n但克隆失败：${res.message || '未知错误'}`
+        tip += '\n' + t('repoList.cloneFailed', { msg: res.message || t('common.unknown') })
       }
     }
     showCreate.value = false
@@ -663,7 +746,7 @@ async function submitCreate () {
     await loadRepos(true)
     alert(tip)
   } catch (e) {
-    alert('创建失败：' + formatErr(e))
+    alert(t('repoList.createFailed', { msg: formatErr(e) }))
   } finally {
     creating.value = false
   }
@@ -700,7 +783,7 @@ async function confirmDeleteRemote () {
     showDelete.value = false
     await loadRepos(true)
   } catch (e) {
-    alert('删除失败：' + formatErr(e))
+    alert(t('repoList.deleteFailed', { msg: formatErr(e) }))
   } finally {
     deleting.value = false
   }
@@ -711,13 +794,19 @@ function logout () {
 }
 
 onMounted(async () => {
+  document.addEventListener('click', onDocClick)
   // 恢复上次停留的标签页（从仓库详情返回时保持一致）
   try {
     const cfg = await window.electronAPI.getConfig()
     if (['mine', 'starred', 'local', 'popular'].includes(cfg.listTab)) activeTab.value = cfg.listTab
   } catch { /* 忽略 */ }
+  try { appVersion.value = await window.electronAPI.getVersion() } catch {}
   loadTabCounts()
   await loadRepos()
+})
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', onDocClick)
 })
 
 // 记住当前标签页
@@ -730,7 +819,7 @@ watch(activeTab, (tab) => {
 <style scoped>
 .repo-list { display: flex; flex-direction: column; height: 100vh; background: var(--bg); color: var(--text); }
 .top-bar {
-  display: flex; align-items: center; padding: 12px 52px 12px 20px;
+  display: flex; align-items: center; padding: 12px 20px 12px 20px;
   background: var(--header-bg); color: var(--header-text);
 }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
@@ -743,6 +832,49 @@ watch(activeTab, (tab) => {
   border-radius: 6px; cursor: pointer; font-size: 12px;
 }
 .btn-logout:hover { background: var(--header-btn-bg); }
+
+/* top-bar 内联 header-tools */
+.header-tools {
+  display: inline-flex; gap: 8px; align-items: center; margin-left: 8px;
+}
+.theme-toggle {
+  width: 32px; height: 32px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: var(--header-btn-bg); color: var(--header-text);
+  border: 1px solid var(--header-btn-border);
+  font-size: 15px; cursor: pointer; transition: all .15s;
+  opacity: .85; flex-shrink: 0;
+}
+.theme-toggle:hover { opacity: 1; border-color: var(--accent); transform: scale(1.06); }
+
+.lang-switch { position: relative; }
+.lang-btn {
+  height: 32px; padding: 0 10px;
+  display: flex; align-items: center; gap: 4px;
+  border-radius: 6px;
+  background: var(--header-btn-bg); color: var(--header-text);
+  border: 1px solid var(--header-btn-border);
+  font-size: 12px; cursor: pointer; transition: all .15s;
+  opacity: .85; white-space: nowrap;
+}
+.lang-btn:hover { opacity: 1; border-color: var(--accent); }
+.lang-menu {
+  position: absolute; top: 36px; right: 0;
+  min-width: 140px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px var(--shadow);
+  overflow: hidden;
+  z-index: 10;
+}
+.lang-item {
+  padding: 8px 12px; font-size: 13px; cursor: pointer;
+  color: var(--text);
+}
+.lang-item:hover { background: var(--bg-hover); }
+.lang-item.active { color: var(--accent); font-weight: 600; }
 
 .tabs {
   display: flex; align-items: center; padding: 0 20px; background: var(--bg-elevated);
@@ -818,7 +950,11 @@ watch(activeTab, (tab) => {
 .repo-meta { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--text-secondary); }
 .lang { display: flex; align-items: center; gap: 4px; }
 .lang-dot { width: 10px; height: 10px; border-radius: 50%; }
-.local-badge { margin-top: 8px; padding: 6px 10px; background: var(--accent-soft); border-radius: 4px; font-size: 12px; color: var(--accent); }
+.local-badge {
+  position: absolute; bottom: 8px; right: 8px;
+  padding: 2px 8px; background: var(--accent-soft); border-radius: 999px;
+  font-size: 11px; color: var(--accent); white-space: nowrap;
+}
 .pending-badge {
   padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
   background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text);
@@ -828,6 +964,12 @@ watch(activeTab, (tab) => {
   display: flex; align-items: center; padding: 8px 20px; height: 36px;
   background: var(--bg-elevated); border-top: 1px solid var(--border); font-size: 12px; color: var(--text-secondary);
 }
+.copyright { color: var(--text-muted); }
+.version-tag {
+  margin-left: 6px; padding: 1px 7px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text-muted); font-size: 11px;
+}
+.bar-divider { margin: 0 10px; color: var(--border-strong); }
 .btn-import {
   padding: 4px 12px; border: 1px solid var(--border); background: var(--bg-elevated); border-radius: 6px;
   cursor: pointer; font-size: 12px; margin-left: 8px; color: var(--text);

@@ -8,6 +8,46 @@ const { execFile } = require('child_process')
 const os = require('os')
 
 const Store = require('electron-store')
+let autoUpdater = null
+
+// ========== 文件日志（打包后也能看到真实执行路径） ==========
+// 用时间戳命名避免 electron-store 写 config 时的 fs 锁竞争
+let LOG_FILE = ''
+const _ts = new Date().toISOString().replace(/[:.]/g, '-').replace('T', '_').slice(0, 19)
+try {
+  const p = path.join(app.getPath('userData'), `debug-${_ts}.log`)
+  fs.writeFileSync(p, '=== APP START ===\n', { flag: 'w' })
+  LOG_FILE = p
+} catch (e1) {
+  try {
+    LOG_FILE = path.join(os.tmpdir(), `grm-debug-${_ts}.log`)
+    fs.writeFileSync(LOG_FILE, '=== APP START ===\n', { flag: 'w' })
+  } catch (e2) {
+    LOG_FILE = ''
+  }
+}
+function fileLog (...args) {
+  if (!LOG_FILE) return
+  try {
+    const line = `[${new Date().toISOString()}] ${args.join(' ')}\n`
+    fs.appendFileSync(LOG_FILE, line)
+  } catch {}
+}
+fileLog('isPackaged:', app.isPackaged)
+fileLog('app.getVersion():', app.getVersion())
+fileLog('userData:', app.getPath('userData'))
+fileLog('LOG_FILE:', LOG_FILE)
+
+// 仅打包的生产版本启用 electron-updater（开发模式跳过）
+if (app.isPackaged) {
+  try {
+    autoUpdater = require('electron-updater').autoUpdater
+    autoUpdater.autoDownload = false
+    autoUpdater.autoInstallOnAppQuit = true
+  } catch (e) {
+    console.warn('[updater] electron-updater not available:', e.message)
+  }
+}
 
 const CONFIG_DEFAULTS = {
   token: '',
@@ -17,18 +57,136 @@ const CONFIG_DEFAULTS = {
   oauthClientId: '',
   themeMode: 'system',
   listTab: 'mine',
-  pendingChanges: {}
+  pendingChanges: {},
+  language: '',
+  skipUpdateVersion: ''
+}
+
+// ============ 多语言翻译 ============
+const I18N = {
+  zh: {
+    menu: {
+      file: '文件', backToList: '返回仓库列表', openConfigDir: '打开配置文件目录', quit: '退出',
+      edit: '编辑', undo: '撤销', redo: '重做', cut: '剪切', copy: '复制', paste: '粘贴', selectAll: '全选',
+      view: '视图', reload: '重新加载', forceReload: '强制重新加载', devTools: '开发者工具',
+      zoomIn: '放大', zoomOut: '缩小', resetZoom: '实际大小', toggleFullscreen: '全屏切换',
+      theme: '主题', followSystem: '跟随系统', light: '亮色', dark: '暗色', cycleNext: '切换下一个主题',
+      help: '帮助', userGuide: '使用指南（登录 / 操作 / FAQ）', authMethods: '三种登录方式说明',
+      registerOAuth: '注册 OAuth App（设备码 / 网页授权）', generatePat: '生成访问令牌 (PAT)',
+      manageTokens: '管理访问令牌', openGithub: '打开 GitHub 官网', about: '关于 Git Repo Manager',
+      language: '语言', checkUpdate: '检查更新...',
+      updates: '检查更新', checkUpdateNow: '检查更新...', downloadUpdate: '下载最新版本',
+      currentVersion: '当前版本：',
+      installUpdate: '立即安装', downloadingProgress: '下载更新中… {percent}%',
+      checkingLabel: '正在检查更新…', updateDownloaded: '更新已下载完成 — 立即安装',
+      versionInfo: '版本 {version}', releaseNotes: '查看更新日志',
+    },
+    updater: {
+      updateAvailable: '发现新版本 {version}', noUpdate: '当前已是最新版本 v{version}',
+      downloadComplete: '更新下载完成！是否立即安装？', downloadFailed: '更新下载失败: {msg}',
+      installNow: '立即安装', later: '稍后', skip: '跳过此版本', downloading: '正在下载更新...',
+      checking: '正在检查更新...', updateAvailableTitle: '更新可用', noUpdateTitle: '已是最新版本',
+      releaseNotes: '更新内容',
+    },
+  },
+  en: {
+    menu: {
+      file: 'File', backToList: 'Back to Repo List', openConfigDir: 'Open Config Directory', quit: 'Quit',
+      edit: 'Edit', undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select All',
+      view: 'View', reload: 'Reload', forceReload: 'Force Reload', devTools: 'Developer Tools',
+      zoomIn: 'Zoom In', zoomOut: 'Zoom Out', resetZoom: 'Actual Size', toggleFullscreen: 'Toggle Fullscreen',
+      theme: 'Theme', followSystem: 'Follow System', light: 'Light', dark: 'Dark', cycleNext: 'Cycle Next Theme',
+      help: 'Help', userGuide: 'User Guide (Login / Usage / FAQ)', authMethods: 'Three Login Methods Explained',
+      registerOAuth: 'Register OAuth App (Device Code / Web Auth)', generatePat: 'Generate PAT',
+      manageTokens: 'Manage Access Tokens', openGithub: 'Open GitHub Website', about: 'About Git Repo Manager',
+      language: 'Language', checkUpdate: 'Check for Updates...',
+      updates: 'Check for Updates', checkUpdateNow: 'Check for Updates...', downloadUpdate: 'Download Latest Version',
+      currentVersion: 'Current Version: ',
+      installUpdate: 'Install Now', downloadingProgress: 'Downloading update… {percent}%',
+      checkingLabel: 'Checking for updates…', updateDownloaded: 'Update ready — Install Now',
+      versionInfo: 'Version {version}', releaseNotes: 'View Release Notes',
+    },
+    updater: {
+      updateAvailable: 'Version {version} available', noUpdate: 'You are on the latest version v{version}',
+      downloadComplete: 'Update download complete! Install now?', downloadFailed: 'Update download failed: {msg}',
+      installNow: 'Install Now', later: 'Later', skip: 'Skip this version', downloading: 'Downloading update...',
+      checking: 'Checking for updates...', updateAvailableTitle: 'Update Available', noUpdateTitle: 'Up to Date',
+      releaseNotes: 'Release Notes',
+    },
+  }
+}
+
+function t (key, params) {
+  const locale = currentLanguage || (store && store.get('language')) || getDefaultLanguage()
+  const obj = I18N[locale] || I18N.en
+  let val = key.split('.').reduce((o, k) => (o && o[k] !== undefined) ? o[k] : undefined, obj)
+  if (val === undefined) val = key.split('.').reduce((o, k) => (o && o[k] !== undefined) ? o[k] : undefined, I18N.en)
+  if (val === undefined) return key
+  if (params) val = val.replace(/\{(\w+)\}/g, (m, k) => params[k] !== undefined ? params[k] : m)
+  return val
+}
+
+function getDefaultLanguage () {
+  try {
+    const lang = (app.getLocale && app.getLocale()) || ''
+    if (lang.startsWith('zh')) return 'zh'
+  } catch {}
+  return 'en'
+}
+
+let currentLanguage = ''
+
+function updateLanguage (lang) {
+  if (lang === 'zh' || lang === 'en') {
+    currentLanguage = lang
+    store.set('language', lang)
+  } else {
+    currentLanguage = getDefaultLanguage()
+  }
+}
+
+// 初始化语言（在 store 创建后调用）
+function initLanguage () {
+  const saved = store.get('language')
+  fileLog('[lang] store.get("language") =', JSON.stringify(saved), '(type:', typeof saved, ')')
+  if (saved === 'zh' || saved === 'en') {
+    currentLanguage = saved
+  } else {
+    currentLanguage = getDefaultLanguage()
+    fileLog('[lang] default fallback from app.getLocale() =', app.getLocale && app.getLocale())
+    store.set('language', currentLanguage)
+  }
+  fileLog('[lang] final currentLanguage =', currentLanguage)
 }
 
 // 配置文件写入失败时（权限/杀软占用等）降级为内存存储，避免主进程崩溃
+// 降级时先从文件读取已有值，避免丢失用户设置
 function createMemoryStore (defaults) {
-  const mem = { ...defaults }
+  let mem = { ...defaults }
+  // 尝试从已存在的 config.json 加载已有值
+  try {
+    const targetFile = path.join(app.getPath('userData'), 'github-desktop-config.json')
+    if (fs.existsSync(targetFile)) {
+      const raw = fs.readFileSync(targetFile, 'utf8')
+      const parsed = JSON.parse(raw)
+      mem = { ...mem, ...parsed }
+      fileLog('[config] memory store loaded existing config from file')
+    }
+  } catch (e) {
+    fileLog('[config] memory store load from file failed:', e.message)
+  }
   return {
     get store () { return { ...mem } },
     get (key, def) { return key in mem ? mem[key] : def },
-    set (key, value) { mem[key] = value },
-    delete (key) { delete mem[key] }
+    set (key, value) { mem[key] = value; try { persistMemoryStore(mem) } catch {} },
+    delete (key) { delete mem[key]; try { persistMemoryStore(mem) } catch {} }
   }
+}
+// memory store 的 set/delete 每次尝试写回磁盘（可能被 EPERM 拒绝，静默）
+function persistMemoryStore (mem) {
+  const targetFile = path.join(app.getPath('userData'), 'github-desktop-config.json')
+  fs.mkdirSync(app.getPath('userData'), { recursive: true })
+  fs.writeFileSync(targetFile, JSON.stringify(mem, null, '\t'), 'utf8')
 }
 
 // 旧版本（产品名 GitHub Desktop）的配置目录迁移，避免升级后需要重新登录
@@ -85,12 +243,14 @@ try {
     name: 'github-desktop-config',
     defaults: CONFIG_DEFAULTS
   })
-  // 自检：确认配置文件可写
-  store.set('__writeProbe', Date.now())
-  store.delete('__writeProbe')
+  fileLog('[config] electron-store created OK, file:', store.path)
+  // 自检：读回 language 看是否是 ''（可能 defaults 覆盖了文件值）
+  fileLog('[config] store.get("language") right after init =', JSON.stringify(store.get('language', '<default>')))
 } catch (e) {
+  fileLog('[config] electron-store threw:', e.message)
   console.error('[config] 配置文件不可写，已降级为内存存储:', e.message)
   store = createMemoryStore(CONFIG_DEFAULTS)
+  fileLog('[config] memory store ready, language:', JSON.stringify(store.get('language', '<default>')))
 }
 
 let mainWindow
@@ -533,6 +693,14 @@ ipcMain.handle('git:fetch', async (_e, dir) => {
   } catch (e) { return { ok: false, message: String(e.message || '') } }
 })
 
+// 获取远程 origin URL
+ipcMain.handle('git:remote', async (_e, dir) => {
+  try {
+    const url = (await runGit(dir, ['remote', 'get-url', 'origin'])).trim()
+    return { ok: true, url }
+  } catch (e) { return { ok: false, url: '', message: String(e.message || '') } }
+})
+
 // 获取最近 N 条提交（git log），返回 [{ sha, parents, author, email, date, subject, message }]
 ipcMain.handle('git:log', async (_e, { dir, count = 30, ref = 'HEAD', file } = {}) => {
   try {
@@ -564,7 +732,7 @@ ipcMain.handle('git:log', async (_e, { dir, count = 30, ref = 'HEAD', file } = {
   } catch (e) { return { ok: false, message: String(e.message || ''), items: [] } }
 })
 
-// ============ 中文应用菜单 ============
+// ============ 多语言应用菜单 ============
 function buildAppMenu () {
   const send = (action, payload) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -574,84 +742,127 @@ function buildAppMenu () {
 
   const template = [
     {
-      label: '文件',
+      label: t('menu.file'),
       submenu: [
-        { label: '返回仓库列表', accelerator: 'CmdOrCtrl+B', click: () => send('back') },
+        { label: t('menu.backToList'), accelerator: 'CmdOrCtrl+B', click: () => send('back') },
         { type: 'separator' },
-        { label: '打开配置文件目录', click: () => shell.openPath(app.getPath('userData')) },
+        { label: t('menu.openConfigDir'), click: () => shell.openPath(app.getPath('userData')) },
         { type: 'separator' },
-        { label: '退出', role: 'quit' }
+        { label: t('menu.quit'), role: 'quit' }
       ]
     },
     {
-      label: '编辑',
+      label: t('menu.edit'),
       submenu: [
-        { label: '撤销', role: 'undo' },
-        { label: '重做', role: 'redo' },
+        { label: t('menu.undo'), role: 'undo' },
+        { label: t('menu.redo'), role: 'redo' },
         { type: 'separator' },
-        { label: '剪切', role: 'cut' },
-        { label: '复制', role: 'copy' },
-        { label: '粘贴', role: 'paste' },
-        { label: '全选', role: 'selectAll' }
+        { label: t('menu.cut'), role: 'cut' },
+        { label: t('menu.copy'), role: 'copy' },
+        { label: t('menu.paste'), role: 'paste' },
+        { label: t('menu.selectAll'), role: 'selectAll' }
       ]
     },
     {
-      label: '视图',
+      label: t('menu.view'),
       submenu: [
-        { label: '重新加载', role: 'reload' },
-        { label: '强制重新加载', role: 'forceReload' },
-        { label: '开发者工具', role: 'toggleDevTools' },
+        { label: t('menu.reload'), role: 'reload' },
+        { label: t('menu.forceReload'), role: 'forceReload' },
+        { label: t('menu.devTools'), role: 'toggleDevTools' },
         { type: 'separator' },
-        { label: '放大', role: 'zoomIn' },
-        { label: '缩小', role: 'zoomOut' },
-        { label: '实际大小', role: 'resetZoom' },
+        { label: t('menu.zoomIn'), role: 'zoomIn' },
+        { label: t('menu.zoomOut'), role: 'zoomOut' },
+        { label: t('menu.resetZoom'), role: 'resetZoom' },
         { type: 'separator' },
-        { label: '全屏切换', role: 'togglefullscreen' }
+        { label: t('menu.toggleFullscreen'), role: 'togglefullscreen' }
       ]
     },
     {
-      label: '主题',
+      label: t('menu.theme'),
       submenu: [
-        { label: '跟随系统', click: () => send('theme', 'system') },
-        { label: '亮色', click: () => send('theme', 'light') },
-        { label: '暗色', click: () => send('theme', 'dark') },
+        { label: t('menu.followSystem'), click: () => send('theme', 'system') },
+        { label: t('menu.light'), click: () => send('theme', 'light') },
+        { label: t('menu.dark'), click: () => send('theme', 'dark') },
         { type: 'separator' },
-        { label: '切换下一个主题', accelerator: 'CmdOrCtrl+Shift+T', click: () => send('theme', 'cycle') }
+        { label: t('menu.cycleNext'), accelerator: 'CmdOrCtrl+Shift+T', click: () => send('theme', 'cycle') }
       ]
     },
     {
-      label: '帮助',
+      label: t('menu.language'),
+      submenu: [
+        { label: '简体中文', type: 'radio', checked: currentLanguage === 'zh', click: () => setAppLanguage('zh') },
+        { label: 'English', type: 'radio', checked: currentLanguage === 'en', click: () => setAppLanguage('en') }
+      ]
+    },
+    {
+      label: t('menu.help'),
       submenu: [
         {
-          label: '使用指南（登录 / 操作 / FAQ）',
+          label: t('menu.userGuide'),
           accelerator: 'F1',
           click: () => openHelp()
         },
         {
-          label: '三种登录方式说明',
+          label: t('menu.authMethods'),
           click: () => openHelp('auth')
         },
         { type: 'separator' },
         {
-          label: '注册 OAuth App（设备码 / 网页授权）',
+          label: t('menu.registerOAuth'),
           click: () => shell.openExternal('https://github.com/settings/developers')
         },
         {
-          label: '生成访问令牌 (PAT)',
+          label: t('menu.generatePat'),
           click: () => shell.openExternal('https://github.com/settings/tokens/new')
         },
         {
-          label: '管理访问令牌',
+          label: t('menu.manageTokens'),
           click: () => shell.openExternal('https://github.com/settings/tokens')
         },
         { type: 'separator' },
         {
-          label: '打开 GitHub 官网',
+          label: t('menu.openGithub'),
           click: () => shell.openExternal('https://github.com')
         },
         { type: 'separator' },
         {
-          label: '关于 Git Repo Manager',
+          label: t('menu.updates'),
+          id: 'menu-updates-root',
+          submenu: [
+            {
+              label: t('menu.checkUpdateNow'),
+              id: 'menu-check-update',
+              click: () => onUpdaterMenuClick('check')
+            },
+            {
+              label: t('menu.releaseNotes'),
+              accelerator: 'CmdOrCtrl+Shift+R',
+              click: () => openReleaseNotes('')
+            },
+            {
+              label: t('menu.downloadUpdate'),
+              enabled: false,
+              id: 'menu-download-update',
+              click: () => onUpdaterMenuClick('download')
+            },
+            {
+              label: t('menu.installUpdate'),
+              enabled: false,
+              visible: false,
+              id: 'menu-install-update',
+              click: () => onUpdaterMenuClick('install')
+            },
+            { type: 'separator' },
+            {
+              label: t('menu.currentVersion') + ' ' + (app.getVersion ? app.getVersion() : '1.0.2'),
+              id: 'menu-version-label',
+              enabled: false
+            }
+          ]
+        },
+        { type: 'separator' },
+        {
+          label: t('menu.about'),
           click: () => openHelp('about')
         }
       ]
@@ -659,6 +870,270 @@ function buildAppMenu () {
   ]
 
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+  // 用缓存的更新状态恢复菜单（菜单重建后 getMenuItemById 返回的是新对象）
+  updateUpdaterMenu()
+}
+
+// ============ 更新菜单状态同步 ============
+// 状态缓存（buildAppMenu 重建菜单后用它恢复）
+let updaterMenuState = { status: 'idle', version: null, percent: 0 }
+
+/**
+ * 根据 autoUpdater 当前状态动态启用/禁用/重写帮助菜单中的子菜单项。
+ * 状态流转: idle → checking → available → downloading → downloaded → idle
+ */
+function updateUpdaterMenu (statePatch) {
+  if (statePatch) updaterMenuState = { ...updaterMenuState, ...statePatch }
+
+  const menu = Menu.getApplicationMenu()
+  if (!menu) return
+
+  const mCheck = menu.getMenuItemById('menu-check-update')
+  const mDownload = menu.getMenuItemById('menu-download-update')
+  const mInstall = menu.getMenuItemById('menu-install-update')
+  const mVersion = menu.getMenuItemById('menu-version-label')
+
+  const { status, version, percent } = updaterMenuState
+  const vInfo = version ? t('menu.versionInfo', { version }) : null
+
+  // 先把所有可选菜单项设回默认
+  if (mCheck) { mCheck.enabled = true; mCheck.label = t('menu.checkUpdateNow') }
+  if (mDownload) { mDownload.visible = true; mDownload.enabled = false; mDownload.label = t('menu.downloadUpdate') }
+  if (mInstall) { mInstall.visible = false; mInstall.enabled = false; mInstall.label = t('menu.installUpdate') }
+  if (mVersion) { mVersion.label = t('menu.currentVersion') + ' ' + (app.getVersion ? app.getVersion() : '1.0.1') }
+
+  switch (status) {
+    case 'checking':
+      if (mCheck) { mCheck.enabled = false; mCheck.label = t('menu.checkingLabel') }
+      break
+
+    case 'available':
+      if (mDownload) {
+        mDownload.enabled = true
+        mDownload.label = vInfo
+          ? t('menu.downloadUpdate') + ' (' + vInfo + ')'
+          : t('menu.downloadUpdate')
+      }
+      if (mVersion && vInfo) mVersion.label = vInfo
+      break
+
+    case 'downloading':
+      if (mCheck) mCheck.enabled = false
+      if (mDownload) {
+        mDownload.enabled = false
+        mDownload.label = t('menu.downloadingProgress', { percent: Math.round(percent || 0) })
+      }
+      if (mVersion && vInfo) mVersion.label = vInfo
+      break
+
+    case 'downloaded':
+      if (mCheck) mCheck.enabled = false
+      if (mDownload) { mDownload.visible = false }
+      if (mInstall) {
+        mInstall.visible = true
+        mInstall.enabled = true
+        mInstall.label = t('menu.updateDownloaded')
+      }
+      if (mVersion && vInfo) mVersion.label = vInfo
+      break
+
+    case 'error':
+    case 'not-available':
+    case 'idle':
+    default:
+      // 默认已设置好，无需额外处理
+      break
+  }
+}
+
+/**
+ * 更新菜单项统一入口
+ */
+function onUpdaterMenuClick (action) {
+  switch (action) {
+    case 'check':
+      fileLog('[updater] menu check clicked')
+      updateUpdaterMenu({ status: 'checking', percent: 0 })
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        fileLog('[updater] sending checking event to renderer')
+        mainWindow.webContents.send('updater:status', { status: 'checking', manualCheck: true })
+      }
+      checkForUpdates(true)
+      break
+    case 'download':
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('updater:manual-download')
+      }
+      autoUpdater.downloadUpdate().catch(() => {})
+      break
+    case 'install':
+      autoUpdater.quitAndInstall()
+      break
+  }
+}
+
+function setAppLanguage (lang) {
+  updateLanguage(lang)
+  buildAppMenu()
+  // 通知渲染进程
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('lang:changed', lang)
+  }
+}
+
+// ============ 自动更新 ============
+function checkForUpdates (manual = false) {
+  if (!autoUpdater) {
+    if (manual) {
+      // 非生产环境或未启用 updater
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('updater:status', {
+          status: 'not-available',
+          manualCheck: true,
+          version: app.getVersion(),
+          message: currentLanguage === 'zh'
+            ? '更新检查仅在打包后的正式版本中可用'
+            : 'Update checking is only available in packaged releases'
+        })
+      }
+    }
+    return
+  }
+  autoUpdater.manualCheck = manual
+  autoUpdater.checkForUpdates().catch(err => {
+    if (manual && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('updater:status', {
+        status: 'error',
+        message: String(err.message || err)
+      })
+    }
+  })
+}
+
+// 手动下载更新
+ipcMain.handle('updater:download', async () => {
+  if (!autoUpdater) return { ok: false, message: 'updater not available' }
+  try {
+    await autoUpdater.downloadUpdate()
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, message: String(e.message || e) }
+  }
+})
+
+// 安装更新
+ipcMain.handle('updater:install', async () => {
+  if (!autoUpdater) return { ok: false, message: 'updater not available' }
+  try {
+    autoUpdater.quitAndInstall()
+    return { ok: true }
+  } catch (e) {
+    return { ok: false, message: String(e.message || e) }
+  }
+})
+
+// 获取当前版本
+ipcMain.handle('app:getVersion', async () => app.getVersion())
+
+// 设置语言
+ipcMain.handle('app:setLanguage', async (_e, lang) => {
+  setAppLanguage(lang)
+  return currentLanguage
+})
+
+// 获取语言
+ipcMain.handle('app:getLanguage', async () => {
+  fileLog('[IPC] renderer asked getLanguage, currentLanguage=', currentLanguage)
+  return currentLanguage
+})
+
+// 更新后欢迎弹窗：获取上次显示过的版本号
+ipcMain.handle('app:getLastSeenVersion', async () => {
+  try { return store.get('lastSeenVersion', null) } catch { return null }
+})
+
+// 更新后欢迎弹窗：标记当前版本已显示
+ipcMain.handle('app:setLastSeenVersion', async (_e, ver) => {
+  try { store.set('lastSeenVersion', ver) } catch {}
+  return true
+})
+
+// 检查更新（手动触发）
+ipcMain.handle('updater:check', async () => {
+  checkForUpdates(true)
+  return true
+})
+
+// 暴露 electron-updater 事件到渲染进程
+function setupUpdaterEvents () {
+  if (!autoUpdater) return
+
+  autoUpdater.on('checking-for-update', () => {
+    updateUpdaterMenu({ status: 'checking', percent: 0 })
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('updater:status', {
+        status: 'checking',
+        manualCheck: !!autoUpdater.manualCheck
+      })
+    }
+  })
+
+  autoUpdater.on('update-available', (info) => {
+    // 检查是否跳过此版本
+    const skipVersion = store.get('skipUpdateVersion')
+    if (skipVersion === info.version && !autoUpdater.manualCheck) return
+
+    updateUpdaterMenu({ status: 'available', version: info.version, percent: 0 })
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('updater:status', {
+        status: 'available',
+        version: info.version,
+        releaseNotes: info.releaseNotes,
+        manualCheck: !!autoUpdater.manualCheck
+      })
+    }
+  })
+
+  autoUpdater.on('update-not-available', (info) => {
+    updateUpdaterMenu({ status: 'not-available', version: null, percent: 0 })
+    if (autoUpdater.manualCheck && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('updater:status', {
+        status: 'not-available',
+        manualCheck: true,
+        version: info.version
+      })
+    }
+  })
+
+  autoUpdater.on('download-progress', (progress) => {
+    updateUpdaterMenu({ status: 'downloading', percent: progress.percent || 0 })
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('updater:progress', progress)
+    }
+  })
+
+  autoUpdater.on('update-downloaded', (info) => {
+    updateUpdaterMenu({ status: 'downloaded', percent: 100 })
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('updater:status', {
+        status: 'downloaded',
+        version: info.version,
+        manualCheck: !!autoUpdater.manualCheck
+      })
+    }
+  })
+
+  autoUpdater.on('error', (err) => {
+    updateUpdaterMenu({ status: 'error', percent: 0 })
+    // 只有手动检查才把错误抛给 renderer（自动检查静默）
+    if (autoUpdater.manualCheck && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('updater:status', {
+        status: 'error',
+        message: String(err.message || err),
+        manualCheck: true
+      })
+    }
+  })
 }
 
 // ============ 帮助窗口 ============
@@ -674,12 +1149,16 @@ function openHelp (hash = '') {
     height: 820,
     minWidth: 720,
     minHeight: 520,
-    title: 'Git Repo Manager 使用指南',
+    title: currentLanguage === 'en' ? 'Git Repo Manager User Guide' : 'Git Repo Manager 使用指南',
     icon: path.join(__dirname, 'assets', 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false }
   })
-  helpWindow.loadFile(path.join(__dirname, 'help.html'), hash ? { hash } : undefined)
+  // 根据当前语言加载对应帮助文件
+  const helpFile = (currentLanguage === 'en' && fs.existsSync(path.join(__dirname, 'help.en.html')))
+    ? 'help.en.html'
+    : 'help.html'
+  helpWindow.loadFile(path.join(__dirname, helpFile), hash ? { hash } : undefined)
   // 帮助页内的外部链接用系统浏览器打开，不在应用内导航
   helpWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) shell.openExternal(url)
@@ -695,12 +1174,81 @@ function openHelp (hash = '') {
 }
 ipcMain.handle('app:openHelp', (_e, hash) => { openHelp(hash || '') })
 
+// ============ 本地更新日志窗口 ============
+let releaseNotesWindow = null
+function openReleaseNotes (versionHash) {
+  if (releaseNotesWindow && !releaseNotesWindow.isDestroyed()) {
+    releaseNotesWindow.focus()
+    if (versionHash) {
+      releaseNotesWindow.webContents.executeJavaScript(
+        `location.hash = '${versionHash}'; setTimeout(() => { var el = document.getElementById('${versionHash}'); if (el) el.scrollIntoView({behavior:'smooth'}); }, 50);`
+      ).catch(() => {})
+    }
+    return
+  }
+  releaseNotesWindow = new BrowserWindow({
+    width: 900,
+    height: 760,
+    minWidth: 640,
+    minHeight: 480,
+    title: currentLanguage === 'en' ? 'Release Notes · Git Repo Manager' : '更新日志 · Git Repo Manager',
+    icon: path.join(__dirname, 'assets', 'icon.png'),
+    autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false }
+  })
+  // 根据当前语言加载对应文件
+  const fileName = currentLanguage === 'en' ? 'release-notes.en.html' : 'release-notes.zh.html'
+  const rnPath = isDev
+    ? path.join(__dirname, fileName)
+    : path.join(app.getAppPath(), 'electron', fileName)
+  const loadOpts = versionHash ? { hash: versionHash } : undefined
+  releaseNotesWindow.loadFile(rnPath, loadOpts)
+  releaseNotesWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  releaseNotesWindow.webContents.on('will-navigate', (e, url) => {
+    if (!url.startsWith('file://')) {
+      e.preventDefault()
+      if (/^https?:\/\//i.test(url)) shell.openExternal(url)
+    }
+  })
+  releaseNotesWindow.on('closed', () => { releaseNotesWindow = null })
+}
+ipcMain.handle('app:openReleaseNotes', (_e, versionHash) => { openReleaseNotes(versionHash || '') })
+
 function createWindow () {
+  // ========== 启动画面（原生 Splash BrowserWindow） ==========
+  const splash = new BrowserWindow({
+    width: 420,
+    height: 320,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    resizable: false,
+    movable: true,
+    skipTaskbar: true,
+    backgroundColor: '#00000000',
+    hasShadow: true,
+    show: true,
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  })
+  const splashPath = isDev
+    ? path.join(__dirname, 'splash.html')
+    : path.join(app.getAppPath(), 'electron', 'splash.html')
+  splash.loadFile(splashPath)
+  splash.center()
+
+  // ========== 主窗口 ==========
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
     minWidth: 960,
     minHeight: 600,
+    show: false,          // 启动时不立即显示
     backgroundColor: '#f6f8fa',
     titleBarStyle: 'hiddenInset',
     icon: path.join(__dirname, 'assets', 'icon.png'),
@@ -709,17 +1257,64 @@ function createWindow () {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: false,
-      devTools: isDev
+      devTools: true
     }
+  })
+
+  // 主窗口内容加载完成：先让 splash 至少显示 1.5s，再切换到主界面
+  const splashShownAt = Date.now()
+  let mainReady = false
+  function maybeShowMain () {
+    if (!mainReady) return
+    const elapsed = Date.now() - splashShownAt
+    const minSplashMs = 1500  // splash 至少显示 1.5s
+    const wait = Math.max(0, minSplashMs - elapsed)
+    setTimeout(() => {
+      if (splash && !splash.isDestroyed()) splash.close()
+      mainWindow.show()
+    }, wait)
+  }
+
+  mainWindow.once('ready-to-show', () => {
+    mainReady = true
+    maybeShowMain()
+  })
+
+  // 如果 mainWindow 加载异常也显示主窗口
+  mainWindow.webContents.on('did-finish-load', () => {
+    mainReady = true
+    maybeShowMain()
   })
 
   if (isDev) {
     mainWindow.loadURL('http://localhost:5173')
-    mainWindow.webContents.openDevTools({ mode: 'detach' })
   } else {
     // 用 app.getAppPath() 定位，比 __dirname + .. 更可靠
     mainWindow.loadFile(path.join(app.getAppPath(), 'dist', 'index.html'))
   }
+
+  // 打包后也支持 Ctrl+Shift+I / F12 打开 DevTools
+  mainWindow.webContents.on('did-finish-load', () => {
+    fileLog('[main] did-finish-load fired')
+    try {
+      mainWindow.webContents.on('before-input-event', (event, input) => {
+        const { control, shift, key, type } = input
+        if (type !== 'keyDown') return
+        if (control && shift && (key === 'I' || key === 'i')) {
+          fileLog('[DevTools] Ctrl+Shift+I detected, toggling')
+          mainWindow.webContents.toggleDevTools()
+          event.preventDefault()
+        } else if (key === 'F12') {
+          fileLog('[DevTools] F12 detected, toggling')
+          mainWindow.webContents.toggleDevTools()
+          event.preventDefault()
+        }
+      })
+      fileLog('[DevTools] before-input-event registered')
+    } catch (e) {
+      fileLog('[DevTools] before-input-event registration failed:', e.message)
+    }
+  })
 
   // 诊断：渲染进程加载错误
   mainWindow.webContents.on('did-fail-load', (_e, errorCode, errorDescription, validatedURL) => {
@@ -743,9 +1338,16 @@ function createWindow () {
 app.whenReady().then(() => {
   // Windows 任务栏使用独立 AppUserModelId，避免被归并到 Electron 默认图标
   if (process.platform === 'win32') app.setAppUserModelId(isDev ? 'io.gitrepo.app.dev' : 'io.gitrepo.app')
+  initLanguage()
   ensureTokenEncrypted()
   buildAppMenu()
   createWindow()
+  setupUpdaterEvents()
+
+  // 启动后 5 秒自动检查更新（仅打包版本）
+  if (autoUpdater && !isDev) {
+    setTimeout(() => checkForUpdates(false), 5000)
+  }
 })
 
 app.on('window-all-closed', () => {

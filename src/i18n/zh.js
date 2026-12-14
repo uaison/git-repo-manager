@@ -149,7 +149,11 @@ export default {
 
     // 搜索弹窗
     searchModalTitle: '🔍 搜索{tab}仓库',
-    searchModalDesc: '仅搜索当前标签页（{tab}仓库）的数据，支持仓库名、描述与关键字，例如 vue、electron、rust。',
+    searchModalDesc: '仅过滤当前标签页（{tab}仓库）已加载的数据，支持仓库名、描述与关键字，例如 vue、electron、rust。',
+    searchModalDescGithub: '在 GitHub 全站搜索仓库，支持 GitHub 搜索语法，例如 vue、language:go stars:>500。',
+    searchScopeList: '当前列表',
+    searchScopeGithub: 'GitHub 全站',
+    searchGithubResult: 'GitHub 搜索「{kw}」共 {count} 个结果',
     searchPlaceholder: '输入关键字后回车搜索',
 
     // 新建仓库弹窗
@@ -428,6 +432,15 @@ export default {
     newReleaseLabel: '发布标题（可选）',
     newReleaseNoteBody: '本次更新内容...',
     markAsPrerelease: '标记为预发布',
+    assetsLabel: '发布附件（可选）',
+    chooseFiles: '选择文件',
+    assetsHint: '支持多选；发布创建完成后自动上传',
+    removeFile: '移除',
+    uploading: '上传中',
+    uploaded: '已上传',
+    uploadFailed: '上传失败',
+    releaseKeptAsDraft: '发布已保存为草稿（{count} 个附件上传失败：{names}）。可在网页端补齐附件后手动发布。',
+    publishReleaseFailed: '附件已上传，但正式发布失败：{msg}。当前仍为草稿，可在网页端手动发布。',
     mergeTitle: '🔀 合并分支',
     mergeDesc: '将指定分支合并到当前分支 <code>{branch}</code>',
     sourceBranch: '源分支',

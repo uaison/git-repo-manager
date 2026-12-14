@@ -149,7 +149,11 @@ export default {
 
     // Search modal
     searchModalTitle: '🔍 Search {tab} Repos',
-    searchModalDesc: 'Only searches current tab ({tab} repos). Supports repo name, description and keywords, e.g. vue, electron, rust.',
+    searchModalDesc: 'Filters only the data already loaded in the current tab ({tab} repos). Supports repo name, description and keywords, e.g. vue, electron, rust.',
+    searchModalDescGithub: 'Searches repositories across GitHub. Supports GitHub search syntax, e.g. vue, language:go stars:>500.',
+    searchScopeList: 'Current list',
+    searchScopeGithub: 'All of GitHub',
+    searchGithubResult: 'GitHub search "{kw}" — {count} results',
     searchPlaceholder: 'Enter keyword and press Enter',
 
     // Create repo modal
@@ -426,6 +430,15 @@ export default {
     newReleaseLabel: 'Release title (optional)',
     newReleaseNoteBody: 'Update notes...',
     markAsPrerelease: 'Mark as prerelease',
+    assetsLabel: 'Release assets (optional)',
+    chooseFiles: 'Choose files',
+    assetsHint: 'Multiple files supported; uploaded after the release is created',
+    removeFile: 'Remove',
+    uploading: 'Uploading',
+    uploaded: 'Uploaded',
+    uploadFailed: 'Upload failed',
+    releaseKeptAsDraft: 'Release saved as draft ({count} asset(s) failed: {names}). Complete the assets on the web, then publish manually.',
+    publishReleaseFailed: 'Assets uploaded, but publishing failed: {msg}. It remains a draft; you can publish it on the web.',
     mergeTitle: '🔀 Merge Branch',
     mergeDesc: 'Merge selected branch into current branch <code>{branch}</code>',
     sourceBranch: 'Source Branch',

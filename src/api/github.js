@@ -216,12 +216,23 @@ export async function listPRs (owner, repo, state = 'open') {
 }
 
 // ============ 搜索 ============
-export async function searchRepositories (q, page = 1, perPage = 20) {
-  return request('GET', `/search/repositories?q=${encodeURIComponent(q)}&page=${page}&per_page=${perPage}&sort=stars&order=desc`)
+// GitHub 全站仓库搜索：返回分页数据 + 总结果数（GitHub 最多允许取前 1000 条）
+export async function searchRepositoriesPage (q, page = 1, perPage = 30, sort = 'stars') {
+  const res = await request(
+    'GET',
+    `/search/repositories?q=${encodeURIComponent(q)}&page=${page}&per_page=${perPage}&sort=${sort}&order=desc`,
+    undefined, undefined, true
+  )
+  const data = res?.data || {}
+  return {
+    items: Array.isArray(data.items) ? data.items : [],
+    total: Number(data.total_count) || 0,
+    hasMore: hasNextPage(res?.headers)
+  }
 }
 
 // 热门仓库：按 Star 排序的高星项目
 export async function getPopularRepos (perPage = 30) {
-  const res = await searchRepositories('stars:>20000', 1, perPage)
-  return res.items || []
+  const res = await searchRepositoriesPage('stars:>20000', 1, perPage)
+  return res.items
 }

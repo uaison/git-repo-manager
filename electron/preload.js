@@ -19,7 +19,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // 仓库操作
   selectDir: () => ipcRenderer.invoke('dialog:selectDir'),
   saveFile: (defaultPath) => ipcRenderer.invoke('dialog:saveFile', defaultPath),
+  selectFiles: () => ipcRenderer.invoke('dialog:selectFiles'),
   downloadReleaseAsset: (args) => ipcRenderer.invoke('release:downloadAsset', args),
+  uploadReleaseAssets: (args) => ipcRenderer.invoke('release:uploadAssets', args),
+  onReleaseUploadProgress: (handler) => {
+    const listener = (_e, data) => handler(data)
+    ipcRenderer.on('release:uploadProgress', listener)
+    return () => ipcRenderer.removeListener('release:uploadProgress', listener)
+  },
   repoPull: (args) => ipcRenderer.invoke('repo:pull', args),
 
   // 文件系统

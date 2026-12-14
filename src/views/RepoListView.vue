@@ -41,7 +41,9 @@
     </div>
 
     <div v-if="searchKeyword" class="search-result-bar">
-      <span>{{ t('repoList.searchResult', { kw: searchKeyword, count: repos.length }) }}</span>
+      <span>{{ searchMode === 'github'
+        ? t('repoList.searchGithubResult', { kw: searchKeyword, count: searchTotal })
+        : t('repoList.searchResult', { kw: searchKeyword, count: repos.length }) }}</span>
       <button class="btn-clear-search" @click="clearSearch">{{ t('repoList.backToList') }}</button>
     </div>
 
@@ -56,9 +58,9 @@
           class="repo-card"
           @click="$emit('open-repo', repo)"
         >
-          <!-- 本地仓库移除入口 -->
+          <!-- 本地仓库移除入口（GitHub 全站搜索结果里不显示） -->
           <button
-            v-if="repo._isLocal || activeTab === 'local'"
+            v-if="repo._isLocal || (activeTab === 'local' && searchMode !== 'github')"
             class="btn-delete"
             :title="t('repoList.removeTip')"
             @click.stop="removeLocal(repo)"
@@ -105,7 +107,7 @@
       <span class="bar-divider">|</span>
       <span v-if="displayTotal">{{ t('repoList.totalRepos', { count: displayTotal }) }}</span>
       <span v-if="lastRefresh && !searchKeyword" class="refresh-at">{{ t('repoList.updatedAt', { time: formatClock(lastRefresh) }) }}</span>
-      <div v-if="!searchKeyword && pageCount > 1" class="pager">
+      <div v-if="pageCount > 1 && searchMode !== 'list'" class="pager">
         <button class="pager-btn" :disabled="page <= 1 || loading" @click="goPage(page - 1)">{{ t('repoList.prevPage') }}</button>
         <span class="pager-info">{{ page }} / {{ pageCount }}</span>
         <button class="pager-btn" :disabled="page >= pageCount || loading" @click="goPage(page + 1)">{{ t('repoList.nextPage') }}</button>
@@ -120,7 +122,19 @@
     <div v-if="showSearch" class="modal-mask" @click.self="showSearch = false">
       <div class="modal search-modal">
         <h3>{{ t('repoList.searchModalTitle', { tab: activeTabLabel }) }}</h3>
-        <p class="modal-desc">{{ t('repoList.searchModalDesc', { tab: activeTabLabel }) }}</p>
+        <p class="modal-desc">{{ searchScope === 'github' ? t('repoList.searchModalDescGithub') : t('repoList.searchModalDesc', { tab: activeTabLabel }) }}</p>
+        <div class="search-scope">
+          <button
+            type="button"
+            :class="['scope-item', { active: searchScope === 'list' }]"
+            @click="searchScope = 'list'"
+          >{{ t('repoList.searchScopeList') }}</button>
+          <button
+            type="button"
+            :class="['scope-item', { active: searchScope === 'github' }]"
+            @click="searchScope = 'github'"
+          >{{ t('repoList.searchScopeGithub') }}</button>
+        </div>
         <input
           ref="searchInput"
           v-model="searchQ"
@@ -247,7 +261,7 @@ const repoListCache = { mine: null, starred: null, local: null, popular: null, t
 import { ref, reactive, onMounted, onBeforeUnmount, computed, watch, nextTick } from 'vue'
 import i18n from '../i18n/index.js'
 import { themeMode, cycleThemeMode } from '../theme.js'
-import { getUserReposPage, getStarredReposPage, getUserRepoTotal, getStarredRepoTotal, getPopularRepos, createRepo, deleteRepo, getRepo } from '../api/github.js'
+import { getUserReposPage, getStarredReposPage, getUserRepoTotal, getStarredRepoTotal, getPopularRepos, searchRepositoriesPage, createRepo, deleteRepo, getRepo } from '../api/github.js'
 
 const t = (key, params) => i18n.t(key, params)
 const locale = ref(i18n.currentLocale)
@@ -283,6 +297,9 @@ const error = ref('')
 const showSearch = ref(false)
 const searchQ = ref('')
 const searchKeyword = ref('')
+const searchScope = ref('github')   // 搜索弹窗内选择的范围：list（当前列表）| github（GitHub 全站）
+const searchMode = ref('')          // 实际生效的搜索方式：''（未搜索）| list | github
+const searchTotal = ref(0)          // GitHub 全站搜索的总结果数
 const searchInput = ref(null)
 const lastRefresh = ref(repoListCache.lastRefresh)
 const appVersion = ref('')
@@ -294,7 +311,11 @@ const page = ref(1)
 const total = ref(0)
 const tabCounts = reactive({ mine: null, starred: null, local: null, popular: null })
 const pageCount = computed(() => Math.max(1, Math.ceil((total.value || repos.value.length) / PAGE_SIZE)))
-const displayTotal = computed(() => searchKeyword.value ? repos.value.length : (total.value || repos.value.length))
+const displayTotal = computed(() => {
+  if (searchMode.value === 'github') return searchTotal.value
+  if (searchMode.value === 'list') return repos.value.length
+  return total.value || repos.value.length
+})
 const tabLabels = computed(() => ({
   mine: t('repoList.remoteRepos'),
   local: t('repoList.localRepos'),
@@ -472,6 +493,10 @@ async function fetchPage (p) {
 
 async function goPage (p) {
   if (loading.value || p < 1 || p > pageCount.value || p === page.value) return
+  if (searchMode.value === 'github') {
+    await fetchSearchPage(p)
+    return
+  }
   const entry = cacheOf(activeTab.value)
   if (entry && entry.pages[p]) {
     page.value = p
@@ -546,12 +571,18 @@ function switchTab (tab) {
   if (tab === activeTab.value) return
   activeTab.value = tab
   showSearch.value = false
-  searchKeyword.value = ''
+  resetSearchState()
   // 命中缓存时直接复用，不再发起请求
   loadRepos()
 }
 
-// 搜索只作用于当前标签页已有的仓库数据
+function resetSearchState () {
+  searchKeyword.value = ''
+  searchMode.value = ''
+  searchTotal.value = 0
+}
+
+// 搜索：可选择「当前列表」本地过滤，或「GitHub 全站」远程搜索
 async function doSearch () {
   const kw = searchQ.value.trim()
   if (!kw) return
@@ -559,7 +590,20 @@ async function doSearch () {
   showSearch.value = false
   loading.value = true
   error.value = ''
+
+  if (searchScope.value === 'github') {
+    searchMode.value = 'github'
+    searchTotal.value = 0
+    page.value = 1
+    total.value = 0
+    repos.value = []
+    await fetchSearchPage(1)
+    return
+  }
+
   try {
+    searchMode.value = 'list'
+    searchTotal.value = 0
     const tab = activeTab.value
     let pool = []
     if (tab === 'local') {
@@ -572,6 +616,28 @@ async function doSearch () {
     }
     const q = kw.toLowerCase()
     repos.value = pool.filter(r => matchesKeyword(r, q))
+    page.value = 1
+    total.value = repos.value.length
+  } catch (e) {
+    error.value = formatErr(e)
+  } finally {
+    loading.value = false
+  }
+}
+
+// GitHub 全站搜索分页拉取（GitHub 最多只允许翻到前 1000 条结果）
+async function fetchSearchPage (p) {
+  loading.value = true
+  error.value = ''
+  try {
+    const res = await searchRepositoriesPage(searchKeyword.value, p, PAGE_SIZE)
+    // GitHub 搜索最多只返回前 1000 条，按页数裁掉越界部分，避免请求被拒绝
+    const maxPages = Math.max(1, Math.floor(1000 / PAGE_SIZE))
+    const lastPage = Math.min(Math.max(1, Math.ceil(res.total / PAGE_SIZE)), maxPages)
+    page.value = Math.min(Math.max(1, p), lastPage)
+    total.value = lastPage * PAGE_SIZE
+    searchTotal.value = res.total
+    repos.value = res.items
   } catch (e) {
     error.value = formatErr(e)
   } finally {
@@ -605,12 +671,14 @@ async function fetchAllRemoteRepos (tab) {
 }
 
 function openSearch () {
+  // 本地仓库默认过滤当前列表，其余标签默认搜索 GitHub 全站
+  searchScope.value = activeTab.value === 'local' ? 'list' : 'github'
   showSearch.value = true
   nextTick(() => searchInput.value?.focus())
 }
 
 async function clearSearch () {
-  searchKeyword.value = ''
+  resetSearchState()
   searchQ.value = ''
   loading.value = false
   error.value = ''
@@ -623,7 +691,7 @@ async function clearSearch () {
 
 // 手动刷新列表：重新拉取当前标签页数据
 async function refreshList () {
-  searchKeyword.value = ''
+  resetSearchState()
   await loadRepos(true)
 }
 
@@ -913,6 +981,14 @@ watch(activeTab, (tab) => {
 }
 .btn-clear-search:hover { border-color: var(--accent); color: var(--accent); }
 .search-modal { width: 480px; max-width: 92vw; }
+.search-scope { display: flex; gap: 8px; margin-bottom: 14px; }
+.scope-item {
+  padding: 6px 14px; font-size: 12px; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 999px;
+  background: var(--bg); color: var(--text-secondary);
+}
+.scope-item:hover { background: var(--bg-hover); color: var(--text); }
+.scope-item.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 
 .content { flex: 1; overflow: auto; padding: 16px 20px; }
 .loading, .error, .empty { text-align: center; padding: 60px; color: var(--text-muted); }

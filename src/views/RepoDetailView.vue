@@ -1170,7 +1170,7 @@
     </div>
 
     <!-- 新建发布 -->
-    <div v-if="showCreateRelease" class="modal-mask" @click.self="showCreateRelease = false">
+    <div v-if="showCreateRelease" class="modal-mask" @click.self="!creatingRelease && (showCreateRelease = false)">
       <div class="modal">
         <h3>{{ t('repoDetail.newReleaseBtn') }}</h3>
         <p class="modal-desc">{{ t('repoDetail.newReleaseDesc') }}</p>
@@ -1179,10 +1179,46 @@
         <label>{{ t('repoDetail.newReleaseLabel') }}</label>
         <input v-model="newReleaseName" :placeholder="t('repoDetail.newReleasePlaceholder')" />
         <label>{{ t('repoDetail.bodyPlaceholder') }}</label>
-        <textarea v-model="newReleaseBody" rows="6" :placeholder="t('repoDetail.newReleaseNoteBody')"></textarea>
+        <MdEditor
+          :model-value="newReleaseBody"
+          @update:model-value="newReleaseBody = $event"
+          class="release-md-editor"
+          :preview="false"
+          :toolbars="['bold','underline','italic','title','strikeThrough','subscript','superscript','quote','unorderedList','orderedList','task','code','inlineCode','codeBlock','image','table','link','hr','toc','0','1']"
+          :code-theme="false"
+          :theme="themeMode === 'dark' ? 'dark' : 'light'"
+          style="height: 260px; border-radius: 8px; overflow: hidden;"
+          placeholder="- 支持 GitHub Flavored Markdown&#10;- ```代码块```、**加粗**、*斜体*、`内联代码`&#10;- [链接](https://...)、![图片](url)、表格、任务列表"
+        />
         <label class="modal-check"><input type="checkbox" v-model="newReleasePre" /> {{ t('repoDetail.markAsPrerelease') }}</label>
+        <label>{{ t('repoDetail.assetsLabel') }}</label>
+        <div class="asset-picker">
+          <button type="button" class="btn-secondary btn-sm" :disabled="creatingRelease" @click="pickReleaseFiles">
+            {{ t('repoDetail.chooseFiles') }}
+          </button>
+          <span class="asset-picker-hint">{{ t('repoDetail.assetsHint') }}</span>
+        </div>
+        <div v-if="newReleaseFiles.length" class="asset-file-list">
+          <div v-for="(f, i) in newReleaseFiles" :key="f.path" class="asset-file">
+            <div class="asset-file-main">
+              <span class="asset-file-name">{{ f.name }}</span>
+              <span class="asset-file-size">{{ releaseAssetSize(f.size) }}</span>
+              <span class="asset-file-state" :class="uploadStateClass(f)">{{ uploadStateText(f) }}</span>
+              <button
+                v-if="!creatingRelease"
+                type="button"
+                class="asset-file-remove"
+                :title="t('repoDetail.removeFile')"
+                @click="removeReleaseFile(i)"
+              >×</button>
+            </div>
+            <div v-if="releaseUpload[f.name]" class="asset-file-progress">
+              <div class="asset-file-bar" :style="{ width: (releaseUpload[f.name].percent || 0) + '%' }"></div>
+            </div>
+          </div>
+        </div>
         <div class="modal-actions">
-          <button class="btn-secondary" @click="showCreateRelease = false">{{ t('common.cancel') }}</button>
+          <button class="btn-secondary" :disabled="creatingRelease" @click="showCreateRelease = false">{{ t('common.cancel') }}</button>
           <button class="btn-primary" :disabled="!newReleaseTag.trim() || creatingRelease" @click="createRelease">
             {{ creatingRelease ? t('common.loading') : t('common.ok') }}
           </button>
@@ -1305,6 +1341,8 @@
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch, computed } from 'vue'
 import { marked } from 'marked'
+import { MdEditor } from 'md-editor-v3'
+import 'md-editor-v3/lib/style.css'
 import hljs from 'highlight.js'
 import i18n from '../i18n/index.js'
 import { themeMode, cycleThemeMode } from '../theme.js'
@@ -1920,6 +1958,13 @@ const newReleaseName = ref('')
 const newReleaseBody = ref('')
 const newReleasePre = ref(false)
 const creatingRelease = ref(false)
+// 新建发布时待上传的附件（{ path, name, size }）
+const newReleaseFiles = ref([])
+// 每个附件的上传状态，key 为文件名：{ status: 'uploading'|'done'|'error', percent, message }
+const releaseUpload = ref({})
+// 本轮上传任务 id，用于过滤进度事件
+const releaseUploadJob = ref('')
+let offReleaseUploadProgress = null
 const commitDetail = ref(null)
 const commitFiles = ref([])
 const commitFilesLoading = ref(false)
@@ -2351,27 +2396,107 @@ function openCreateRelease () {
   newReleaseName.value = ''
   newReleaseBody.value = ''
   newReleasePre.value = false
+  newReleaseFiles.value = []
+  releaseUpload.value = {}
   showCreateRelease.value = true
+}
+
+// 选择本地文件作为发布附件
+async function pickReleaseFiles () {
+  const files = await window.electronAPI.selectFiles()
+  if (!files || !files.length) return
+  const exists = new Set(newReleaseFiles.value.map(f => f.path))
+  for (const f of files) {
+    if (!exists.has(f.path)) newReleaseFiles.value.push(f)
+  }
+}
+
+function removeReleaseFile (index) {
+  const [removed] = newReleaseFiles.value.splice(index, 1)
+  if (removed) {
+    const next = { ...releaseUpload.value }
+    delete next[removed.name]
+    releaseUpload.value = next
+  }
+}
+
+function uploadStateText (file) {
+  const s = releaseUpload.value[file.name]
+  if (!s) return ''
+  if (s.status === 'uploading') return `${t('repoDetail.uploading')} ${s.percent || 0}%`
+  if (s.status === 'done') return t('repoDetail.uploaded')
+  if (s.status === 'error') return `${t('repoDetail.uploadFailed')}: ${s.message || ''}`
+  return ''
+}
+
+function uploadStateClass (file) {
+  const s = releaseUpload.value[file.name]
+  return s ? `state-${s.status}` : ''
 }
 
 async function createRelease () {
   const tag = newReleaseTag.value.trim()
   if (!tag || !canUseApi.value) return
   creatingRelease.value = true
+  releaseUpload.value = {}
+  const repoPath = `/repos/${repoOwner()}/${props.repo.name}`
+  const hasFiles = newReleaseFiles.value.length > 0
   try {
+    // 有附件时先建草稿：等附件全部上传成功后再正式发布，
+    // 避免出现"已发布但附件不全"的中间状态；无附件则直接发布。
     const created = await window.electronAPI.apiRequest({
       method: 'POST',
-      path: `/repos/${repoOwner()}/${props.repo.name}/releases`,
+      path: `${repoPath}/releases`,
       body: {
         tag_name: tag,
         name: newReleaseName.value.trim() || tag,
         body: newReleaseBody.value,
-        draft: false,
+        draft: hasFiles,
         prerelease: newReleasePre.value
       }
     })
-    releases.value = [created, ...releases.value]
+
+    if (hasFiles) {
+      releaseUploadJob.value = `${created.id}-${Date.now()}`
+      const res = await window.electronAPI.uploadReleaseAssets({
+        owner: repoOwner(),
+        repo: props.repo.name,
+        releaseId: created.id,
+        jobId: releaseUploadJob.value,
+        files: newReleaseFiles.value.map(f => ({ path: f.path, name: f.name, size: f.size }))
+      })
+      let failed = res?.failed || []
+      // 整体失败（如未登录、取不到上传地址）时没有具体文件名，按全部失败处理
+      if (!res?.success && !failed.length) failed = newReleaseFiles.value.map(f => f.name)
+
+      if (failed.length) {
+        // 保留草稿状态，用户补齐附件后可手动发布
+        await fetchReleases()
+        showCreateRelease.value = false
+        newReleaseFiles.value = []
+        alert(t('repoDetail.releaseKeptAsDraft', { count: failed.length, names: failed.join(', ') }))
+        return
+      }
+
+      // 附件全部就绪 → 正式发布
+      try {
+        await window.electronAPI.apiRequest({
+          method: 'PATCH',
+          path: `${repoPath}/releases/${created.id}`,
+          body: { draft: false }
+        })
+      } catch (pubErr) {
+        await fetchReleases()
+        showCreateRelease.value = false
+        newReleaseFiles.value = []
+        alert(t('repoDetail.publishReleaseFailed', { msg: pubErr.message || JSON.stringify(pubErr) }))
+        return
+      }
+    }
+
+    await fetchReleases()
     showCreateRelease.value = false
+    newReleaseFiles.value = []
   } catch (e) {
     alert(t('repoDetail.createReleaseFailed', { msg: e.message || JSON.stringify(e) }))
   } finally {
@@ -3641,6 +3766,14 @@ watch(localDirtyFiles, async (list) => {
 
 onMounted(async () => {
   document.addEventListener('click', onDocClick)
+  // 监听发布附件上传进度（仅接收当前任务的事件）
+  offReleaseUploadProgress = window.electronAPI.onReleaseUploadProgress((data) => {
+    if (!data || data.jobId !== releaseUploadJob.value) return
+    releaseUpload.value = {
+      ...releaseUpload.value,
+      [data.fileName]: { status: data.status, percent: data.percent || 0, message: data.message || '' }
+    }
+  })
   await loadBranches()
   await loadContent()
   await fetchCommits()
@@ -3650,6 +3783,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   document.removeEventListener('click', onDocClick)
+  if (offReleaseUploadProgress) offReleaseUploadProgress()
 })
 </script>
 
@@ -4051,6 +4185,27 @@ onBeforeUnmount(() => {
 .modal input:focus, .modal select:focus, .modal textarea:focus { border-color: var(--success); }
 .modal-check { display: flex; align-items: center; gap: 8px; font-weight: 400; }
 .modal-check input[type="checkbox"] { width: 16px; height: 16px; padding: 0; margin: 0; flex: 0 0 auto; accent-color: var(--accent); }
+
+/* ============== 发布附件上传 ============== */
+.btn-sm { padding: 6px 12px; font-size: 13px; }
+.asset-picker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.asset-picker-hint { color: var(--text-muted); font-size: 12px; }
+.asset-file-list { margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.asset-file { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.asset-file:last-child { border-bottom: none; }
+.asset-file-main { display: flex; align-items: center; gap: 10px; }
+.asset-file-name { flex: 1; color: var(--text); font-size: 13px; word-break: break-all; }
+.asset-file-size { color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+.asset-file-state { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.asset-file-state.state-done { color: var(--success); }
+.asset-file-state.state-error { color: var(--danger); }
+.asset-file-remove {
+  background: none; border: none; color: var(--text-muted);
+  cursor: pointer; font-size: 16px; line-height: 1; padding: 0 4px;
+}
+.asset-file-remove:hover { color: var(--danger); }
+.asset-file-progress { margin-top: 6px; height: 4px; background: var(--bg-inset); border-radius: 2px; overflow: hidden; }
+.asset-file-bar { height: 100%; background: var(--success); transition: width .2s; }
 .static-line {
   background: var(--bg-inset); color: var(--accent-hover); padding: 10px 14px;
   border-radius: 8px; font-family: Consolas, monospace; font-size: 13px;

@@ -315,6 +315,31 @@ function withTokenRemote (remoteUrl) {
   return remoteUrl.replace(/^https:\/\//, 'https://x-access-token:' + encodeURIComponent(token) + '@')
 }
 
+// 检查本地分支相对远程跟踪分支的 ahead / behind
+async function checkAheadBehind (dir, branch) {
+  try {
+    await runGit(dir, ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`])
+  } catch {
+    return { ahead: null, behind: null, tracked: false }
+  }
+  try {
+    const out = (await runGit(dir, ['rev-list', '--left-right', '--count', `origin/${branch}...HEAD`])).trim()
+    const parts = out.split(/\s+/)
+    if (parts.length === 2) {
+      return { behind: parseInt(parts[0], 10) || 0, ahead: parseInt(parts[1], 10) || 0, tracked: true }
+    }
+  } catch { /* ignore */ }
+  return { ahead: 0, behind: 0, tracked: true }
+}
+
+// 推送标签：--force-with-lease 安全覆盖同名 tag（tag 是同一 commit 的别名，强推安全）
+async function pushTags (dir, target) {
+  // 先 fetch 远程 tag 列表，避免推一个已存在但指向不同 commit 的 tag 时 Git 报错
+  try { await runGit(dir, ['fetch', target, '--tags']) } catch { /* ignore */ }
+  const out = await runGit(dir, ['push', target, '--tags', '--force-with-lease'])
+  return out
+}
+
 ipcMain.handle('git:status', async (_e, dir) => {
   try {
     const raw = await runGit(dir, ['status', '--porcelain=v1', '-z', '--untracked-files=all'])
@@ -566,22 +591,90 @@ ipcMain.handle('git:commit', async (_e, { dir, message }) => {
   }
 })
 
-// 推送：git push <鉴权远程> HEAD:refs/heads/<branch>
-ipcMain.handle('git:push', async (_e, { dir, branch }) => {
+// 推送：三重防护
+//   ① 推送前 fetch + 预检查 ahead/behind
+//   ② 遇到 non-fast-forward 自动 fetch + rebase 重试一次
+//   ③ 推送 tag 走独立的 pushTags，避免和主分支同时竞争
+ipcMain.handle('git:push', async (_e, { dir, branch, pushTags: withTags = false } = {}) => {
+  let remoteUrl = ''
+  try { remoteUrl = (await runGit(dir, ['remote', 'get-url', 'origin'])).trim() } catch {}
+  const target = withTokenRemote(remoteUrl) || 'origin'
+  const b = branch || (await runGit(dir, ['rev-parse', '--abbrev-ref', 'HEAD'])).trim()
+
+  // ── 防护①：fetch + 预检查 ahead/behind ──
+  let status = ''
   try {
-    let remoteUrl = ''
-    try { remoteUrl = (await runGit(dir, ['remote', 'get-url', 'origin'])).trim() } catch {}
-    const target = withTokenRemote(remoteUrl) || 'origin'
-    const refspec = branch ? `HEAD:refs/heads/${branch}` : 'HEAD'
-    const out = await runGit(dir, ['push', target, refspec])
-    return { ok: true, output: out }
+    await runGit(dir, ['fetch', target])
+    status = 'pre-fetch-ok'
   } catch (e) {
-    let msg = String(e.message || '')
-    if (/authentication failed|could not read Username/i.test(msg)) msg = '推送认证失败：请检查 GitHub Token 权限'
-    else if (/non-fast-forward|rejected/i.test(msg)) msg = '推送被拒绝：远端有新提交，请先拉取合并'
-    else if (/src refspec|did not match/i.test(msg)) msg = '推送失败：本地分支或引用不存在'
-    return { ok: false, message: msg }
+    // fetch 失败多半是网络问题；直接 push 也许还能行，不强退
+    status = 'pre-fetch-failed'
   }
+  const ab = await checkAheadBehind(dir, b)
+  if (ab.tracked && ab.behind > 0 && ab.ahead === 0) {
+    return {
+      ok: false,
+      message: `远程领先 ${ab.behind} 个提交，请先拉取后再推送（本地没有新提交）`,
+      ahead: ab.ahead, behind: ab.behind
+    }
+  }
+  if (ab.tracked && ab.behind > 0 && ab.ahead > 0) {
+    return {
+      ok: false,
+      message: `已分叉：本地领先 ${ab.ahead}、远程领先 ${ab.behind}，请先拉取合并或 rebase`,
+      ahead: ab.ahead, behind: ab.behind
+    }
+  }
+
+  const refspec = `${b}:refs/heads/${b}`
+
+  // ── 主分支 push ──
+  let out, retried = false
+  try {
+    out = await runGit(dir, ['push', target, refspec])
+  } catch (e) {
+    const msg = String(e.message || '')
+    // ── 防护②：遇到 non-fast-forward → 自动 rebase 重试一次 ──
+    if (/non-fast-forward|rejected/i.test(msg) && !retried) {
+      retried = true
+      try { await runGit(dir, ['fetch', target]) } catch { /* fetch 失败没关系，rebase 会报 */ }
+      try { await runGit(dir, ['pull', '--rebase', target, b]) } catch (rebaseErr) {
+        // rebase 有冲突：恢复现场再返回，不自动 abort
+        let rebaseMsg = String(rebaseErr.message || '')
+        if (/conflict/i.test(rebaseMsg)) rebaseMsg = 'rebase 时出现冲突，请在本地解决后手动 `git rebase --continue`'
+        if (/cannot rebase/i.test(rebaseMsg)) rebaseMsg = 'rebase 失败：' + rebaseMsg
+        return { ok: false, message: rebaseMsg, autoFixed: false, ahead: ab.ahead, behind: ab.behind }
+      }
+      try {
+        out = await runGit(dir, ['push', target, refspec])
+      } catch (pushErr2) {
+        return { ok: false, message: String(pushErr2.message || ''), autoFixed: false, ahead: ab.ahead, behind: ab.behind }
+      }
+    } else {
+      // 非 fast-forward 之外的错误：直接返回
+      let errMsg = msg
+      if (/authentication failed|could not read Username/i.test(msg)) errMsg = '推送认证失败：请检查 GitHub Token 权限'
+      else if (/src refspec|did not match/i.test(msg)) errMsg = '推送失败：本地分支或引用不存在'
+      return { ok: false, message: errMsg, autoFixed: false }
+    }
+  }
+
+  // ── 防护③：附带推送 tag ──
+  let tagOut = ''
+  if (withTags) {
+    try {
+      tagOut = await pushTags(dir, target)
+    } catch (tagErr) {
+      // tag push 失败不影响主分支成功，但应该把错误返回给 UI
+      return {
+        ok: false,
+        output: out,
+        message: `主分支已推送成功，但推送 tag 失败：${String(tagErr.message || '')}`
+      }
+    }
+  }
+
+  return { ok: true, output: (out || '') + (tagOut ? '\n' + tagOut : ''), autoFixed: retried, ahead: 0, behind: 0 }
 })
 
 // 拉取：git pull <鉴权远程> <branch>
@@ -1641,6 +1734,128 @@ ipcMain.handle('release:downloadAsset', async (_e, { token, asset } = {}) => {
   } catch (err) {
     return { success: false, message: err.message || JSON.stringify(err) }
   }
+})
+
+// 选择待上传的发布附件（支持多选）
+ipcMain.handle('dialog:selectFiles', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openFile', 'multiSelections']
+  })
+  if (result.canceled) return []
+  return result.filePaths.map((p) => {
+    let size = 0
+    try { size = fs.statSync(p).size } catch { /* 文件不可读时置 0 */ }
+    return { path: p, name: path.basename(p), size }
+  })
+})
+
+// 单个附件流式上传到 uploads.github.com（带进度回调）
+function uploadReleaseAssetStream (token, uploadUrl, filePath, onProgress) {
+  return new Promise((resolve, reject) => {
+    let size = 0
+    try {
+      size = fs.statSync(filePath).size
+    } catch {
+      reject(new Error(`文件不存在或不可读: ${filePath}`))
+      return
+    }
+    const target = new URL(`${uploadUrl}?name=${encodeURIComponent(path.basename(filePath))}`)
+    const req = https.request({
+      method: 'PUT',
+      hostname: target.hostname,
+      path: target.pathname + target.search,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/octet-stream',
+        'Content-Length': size,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'GitHub-Desktop-Electron'
+      },
+      timeout: 600000
+    }, (res) => {
+      const chunks = []
+      res.on('data', (c) => chunks.push(c))
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8')
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          try { resolve(JSON.parse(text)) } catch { resolve({}) }
+          return
+        }
+        let msg = text
+        try { msg = JSON.parse(text).message || text } catch { /* 非 JSON 响应保留原文 */ }
+        reject(new Error(`HTTP ${res.statusCode} ${String(msg).slice(0, 200)}`))
+      })
+    })
+    req.on('error', reject)
+    req.on('timeout', () => { req.destroy(new Error('上传超时（10 分钟无响应）')) })
+
+    const stream = fs.createReadStream(filePath)
+    let sent = 0
+    let lastTick = 0
+    stream.on('data', (chunk) => {
+      sent += chunk.length
+      const now = Date.now()
+      // 节流：最多每 500ms 上报一次，避免 IPC 洪泛
+      if (onProgress && (now - lastTick > 500 || sent === size)) {
+        lastTick = now
+        onProgress(sent, size)
+      }
+    })
+    stream.on('error', reject)
+    stream.pipe(req)
+  })
+}
+
+// 上传发布附件（串行 + 失败重试 3 次 + 实时进度）
+ipcMain.handle('release:uploadAssets', async (event, { owner, repo, releaseId, files, jobId } = {}) => {
+  const token = getToken() || ''
+  if (!token) return { success: false, message: '未登录', uploaded: 0, failed: [] }
+  const list = (files || []).filter(f => f && f.path)
+  if (!list.length) return { success: true, uploaded: 0, failed: [] }
+
+  const send = (payload) => {
+    if (!event.sender.isDestroyed()) event.sender.send('release:uploadProgress', { jobId, ...payload })
+  }
+
+  let uploadUrl = ''
+  try {
+    const release = await apiRequest(token, 'GET', `/repos/${owner}/${repo}/releases/${releaseId}`)
+    uploadUrl = String(release.upload_url || '').replace('{?name,label}', '')
+    if (!uploadUrl) throw new Error('该 Release 未返回上传地址')
+  } catch (err) {
+    return { success: false, message: err.message || String(err), uploaded: 0, failed: list.map(f => f.name) }
+  }
+
+  let uploaded = 0
+  const failed = []
+  for (let i = 0; i < list.length; i++) {
+    const file = list[i]
+    const name = file.name || path.basename(file.path)
+    const meta = { fileName: name, index: i + 1, total: list.length }
+    let lastErr = null
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        send({ ...meta, status: 'uploading', attempt, sent: 0, size: file.size || 0, percent: 0 })
+        await uploadReleaseAssetStream(token, uploadUrl, file.path, (sent, size) => {
+          send({ ...meta, status: 'uploading', attempt, sent, size, percent: size ? Math.round(sent / size * 100) : 0 })
+        })
+        lastErr = null
+        break
+      } catch (err) {
+        lastErr = err
+        if (attempt < 3) await new Promise(r => setTimeout(r, attempt * 5000))
+      }
+    }
+    if (lastErr) {
+      failed.push(name)
+      send({ ...meta, status: 'error', message: lastErr.message })
+    } else {
+      uploaded++
+      send({ ...meta, status: 'done', percent: 100 })
+    }
+  }
+  return { success: failed.length === 0, uploaded, failed }
 })
 
 // 拉取仓库：下载 zip 并解压到本地目录

@@ -84,7 +84,29 @@
 
     
 
-<!-- ============ v1.0.2 ============ -->
+  <!-- ============ v1.0.3 ============ -->
+  <h2 id="v1-0-3" class="ver-section">
+    <span class="version-header">
+      <span class="version-tag">v1.0.3</span>
+      <span class="version-date">2026-12-15</span>
+    </span>
+  </h2>
+  <h3>新功能</h3>
+  <ul>
+    <li><span class="badge badge-new">NEW</span>仓库搜索弹窗新增「当前列表 / GitHub 全站」范围切换，GitHub 全站搜索支持 language:go、stars:>500 等搜索语法与分页，本地标签默认过滤当前列表、其余标签默认搜索 GitHub 全站</li>
+    <li><span class="badge badge-new">NEW</span>新建发布弹窗集成 Markdown 编辑器（md-editor-v3），支持加粗、代码块、列表、表格、链接、图片等工具栏</li>
+    <li><span class="badge badge-new">NEW</span>新建发布支持多选本地附件，流式上传并实时显示每个文件的进度，失败自动重试 3 次</li>
+    <li><span class="badge badge-new">NEW</span>本地仓库推送前自动 fetch 并检查 ahead/behind，遇到 non-fast-forward 自动 rebase 重试一次，并支持随分支附带推送标签</li>
+  </ul>
+  <h3>改进</h3>
+  <ul>
+    <li><span class="badge badge-improve">IMPROVE</span>有附件时先创建草稿，全部上传成功后再正式发布；上传失败或发布失败时保留草稿并提示用户，避免出现已发布但附件不全的状态</li>
+    <li><span class="badge badge-improve">IMPROVE</span>推送认证失败、分支仅远端领先、本地与远端分叉等场景给出明确中文错误提示</li>
+    <li><span class="badge badge-improve">IMPROVE</span>同步更新中英文帮助文档与界面文案，补充搜索范围与 GitHub 搜索语法说明</li>
+  </ul>
+
+
+  <!-- ============ v1.0.2 ============ -->
   <h2 id="v1-0-2" class="ver-section">
     <span class="version-header">
       <span class="version-tag">v1.0.2</span>

@@ -84,7 +84,29 @@
 
     
 
-<!-- ============ v1.0.2 ============ -->
+  <!-- ============ v1.0.3 ============ -->
+  <h2 id="v1-0-3" class="ver-section">
+    <span class="version-header">
+      <span class="version-tag">v1.0.3</span>
+      <span class="version-date">2026-12-15</span>
+    </span>
+  </h2>
+  <h3>New</h3>
+  <ul>
+    <li><span class="badge badge-new">NEW</span>repository搜索modalAdd「当前list / GitHub 全站」范围切换，GitHub 全站搜索support language:go、stars:>500 等搜索语法与分页，本地标签默认过滤当前list、其余标签默认搜索 GitHub 全站</li>
+    <li><span class="badge badge-new">NEW</span>新建releasemodal集成 Markdown 编辑器（md-editor-v3），support加粗、代码块、list、表格、链接、图片等工具栏</li>
+    <li><span class="badge badge-new">NEW</span>新建releasesupport多选本地附件，流式上传并实时display每个文件的进度，失败auto重试 3 次</li>
+    <li><span class="badge badge-new">NEW</span>本地repository推送前auto fetch 并check ahead/behind，遇到 non-fast-forward auto rebase 重试一次，并support随分支附带推送标签</li>
+  </ul>
+  <h3>Improved</h3>
+  <ul>
+    <li><span class="badge badge-improve">IMPROVE</span>有附件时先创建草稿，全部上传成功后再正式release；上传失败或release失败时保留草稿并提示用户，避免出现已release但附件不全的状态</li>
+    <li><span class="badge badge-improve">IMPROVE</span>推送认证失败、分支仅远端领先、本地与远端分叉等场景给出明确中文error提示</li>
+    <li><span class="badge badge-improve">IMPROVE</span>同步update中英文帮助文档与UI文案，补充搜索范围与 GitHub 搜索语法说明</li>
+  </ul>
+
+
+  <!-- ============ v1.0.2 ============ -->
   <h2 id="v1-0-2" class="ver-section">
     <span class="version-header">
       <span class="version-tag">v1.0.2</span>

@@ -104,6 +104,7 @@
     <div class="bottom-bar">
       <span class="copyright">{{ t('repoList.footerCopyright') }}</span>
       <span v-if="appVersion" class="version-tag">{{ t('repoList.footerDesktop', { version: appVersion }) }}</span>
+      <span v-if="updateStatus" class="update-status" :class="'is-' + updateStatus.state">{{ updateStatus.text }}</span>
       <span class="bar-divider">|</span>
       <span v-if="displayTotal">{{ t('repoList.totalRepos', { count: displayTotal }) }}</span>
       <span v-if="lastRefresh && !searchKeyword" class="refresh-at">{{ t('repoList.updatedAt', { time: formatClock(lastRefresh) }) }}</span>
@@ -286,7 +287,7 @@ function onDocClick (e) {
   }
 }
 
-const props = defineProps({ username: String })
+const props = defineProps({ username: String, updateStatus: Object })
 const emit = defineEmits(['open-repo', 'logout'])
 
 const activeTab = ref(repoListCache.tab)
@@ -1045,6 +1046,11 @@ watch(activeTab, (tab) => {
   margin-left: 6px; padding: 1px 7px; border-radius: 999px;
   border: 1px solid var(--border); background: var(--bg); color: var(--text-muted); font-size: 11px;
 }
+.update-status {
+  margin-left: 6px; font-size: 11px; color: var(--text-muted); white-space: nowrap;
+}
+.update-status.is-available { color: var(--accent, #2563eb); font-weight: 500; }
+.update-status.is-error { color: var(--danger, #dc2626); }
 .bar-divider { margin: 0 10px; color: var(--border-strong); }
 .btn-import {
   padding: 4px 12px; border: 1px solid var(--border); background: var(--bg-elevated); border-radius: 6px;

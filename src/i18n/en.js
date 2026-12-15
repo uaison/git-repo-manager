@@ -646,6 +646,15 @@ export default {
     noUpdateTitle: 'You are up to date',
     currentVersion: 'Current version v{version}',
     errorTitle: 'Update Error',
+    footerChecking: 'Checking for updates…',
+    footerLatest: 'Up to date v{version}',
+    footerAvailable: 'New version v{version} available',
+    footerDownloading: 'Downloading update {percent}%',
+    footerDownloaded: 'Update downloaded',
+    footerError: 'Update check failed',
+    errorHint: 'Please check your network connection. You can retry or download the installer manually from GitHub Releases.',
+    retry: 'Retry',
+    openDownloadPage: 'Manual Download',
   },
 
   // Welcome after update

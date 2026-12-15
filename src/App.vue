@@ -19,6 +19,7 @@
     <RepoListView
       v-else
       :username="username"
+      :update-status="footerUpdateStatus"
       @open-repo="openRepo"
       @logout="handleLogout"
     />
@@ -76,7 +77,10 @@
       <div class="modal">
         <h3>{{ t('updater.errorTitle') }}</h3>
         <p class="modal-desc">{{ errorMessage }}</p>
+        <p class="modal-desc">{{ t('updater.errorHint') }}</p>
         <div class="modal-actions">
+          <button class="btn-secondary" @click="openDownloadPage">{{ t('updater.openDownloadPage') }}</button>
+          <button class="btn-secondary" @click="retryUpdateCheck">{{ t('updater.retry') }}</button>
           <button class="btn-primary" @click="showErrorModal = false">{{ t('common.close') }}</button>
         </div>
       </div>
@@ -191,6 +195,8 @@ const isDownloaded = ref(false)
 const isManualUpdate = ref(false)
 const appVersion = ref('1.0.1')
 const errorMessage = ref('')
+// 底部栏显示的更新检查状态（自动检查也展示，但不弹手动弹窗）
+const footerUpdateStatus = ref(null)
 
 // ========== 更新后欢迎弹窗 ==========
 const showWelcomeModal = ref(false)
@@ -323,6 +329,18 @@ function skipUpdate () {
   showUpdateModal.value = false
 }
 
+function openDownloadPage () {
+  window.electronAPI.openExternal('https://github.com/uaison/git-repo-manager/releases/latest').catch(() => {})
+}
+
+function retryUpdateCheck () {
+  showErrorModal.value = false
+  showCheckingModal.value = true
+  isManualUpdate.value = true
+  footerUpdateStatus.value = { state: 'checking', text: t('updater.footerChecking') }
+  window.electronAPI.checkUpdate().catch(() => {})
+}
+
 function resetAllUpdateModals () {
   showCheckingModal.value = false
   showUpdateModal.value = false
@@ -375,7 +393,8 @@ onMounted(async () => {
     const manual = !!data.manualCheck
     switch (data.status) {
       case 'checking':
-        // 只有手动检查才显示 loading 弹窗；自动检查静默
+        footerUpdateStatus.value = { state: 'checking', text: t('updater.footerChecking') }
+        // 只有手动检查才显示 loading 弹窗；自动检查仅在底部栏显示状态
         if (manual) {
           showCheckingModal.value = true
           console.log('[updater] showing checking modal (manual)')
@@ -383,6 +402,7 @@ onMounted(async () => {
         break
       case 'available':
         showCheckingModal.value = false
+        footerUpdateStatus.value = { state: 'available', text: t('updater.footerAvailable', { version: data.version }) }
         updateVersion.value = data.version
         updateNotes.value = typeof data.releaseNotes === 'string'
           ? data.releaseNotes
@@ -396,6 +416,7 @@ onMounted(async () => {
         break
       case 'not-available':
         showCheckingModal.value = false
+        footerUpdateStatus.value = { state: 'latest', text: t('updater.footerLatest', { version: data.version || appVersion.value }) }
         if (manual) {
           appVersion.value = data.version || appVersion.value
           // 如果 updater 未启用（开发模式），显示 message；否则显示 no-update 弹窗
@@ -410,10 +431,12 @@ onMounted(async () => {
       case 'downloaded':
         isDownloading.value = false
         isDownloaded.value = true
+        footerUpdateStatus.value = { state: 'downloaded', text: t('updater.footerDownloaded') }
         break
       case 'error':
         showCheckingModal.value = false
-        // 只有手动检查才显示错误弹窗；自动检查静默吞掉
+        footerUpdateStatus.value = { state: 'error', text: t('updater.footerError') }
+        // 只有手动检查才显示错误弹窗；自动检查仅在底部栏显示状态
         if (manual && data.message) {
           errorMessage.value = data.message
           showErrorModal.value = true
@@ -425,9 +448,11 @@ onMounted(async () => {
   offUpdateProgress = window.electronAPI.onUpdateProgress((progress) => {
     downloadProgress.value = progress.percent || 0
     isDownloading.value = true
+    footerUpdateStatus.value = { state: 'downloading', text: t('updater.footerDownloading', { percent: Math.round(downloadProgress.value) }) }
     if (downloadProgress.value >= 100) {
       isDownloading.value = false
       isDownloaded.value = true
+      footerUpdateStatus.value = { state: 'downloaded', text: t('updater.footerDownloaded') }
     }
   })
 

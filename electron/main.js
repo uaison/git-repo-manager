@@ -59,7 +59,8 @@ const CONFIG_DEFAULTS = {
   listTab: 'mine',
   pendingChanges: {},
   language: '',
-  skipUpdateVersion: ''
+  skipUpdateVersion: '',
+  updateMirrorUrl: ''
 }
 
 // ============ 多语言翻译 ============
@@ -1046,17 +1047,13 @@ function onUpdaterMenuClick (action) {
   switch (action) {
     case 'check':
       fileLog('[updater] menu check clicked')
-      updateUpdaterMenu({ status: 'checking', percent: 0 })
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        fileLog('[updater] sending checking event to renderer')
-        mainWindow.webContents.send('updater:status', { status: 'checking', manualCheck: true })
-      }
       checkForUpdates(true)
       break
     case 'download':
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('updater:manual-download')
       }
+      updaterPhase = 'downloading'
       autoUpdater.downloadUpdate().catch(() => {})
       break
     case 'install':
@@ -1075,41 +1072,111 @@ function setAppLanguage (lang) {
 }
 
 // ============ 自动更新 ============
-function checkForUpdates (manual = false) {
+const UPDATE_CHECK_TIMEOUT = 10000
+const UPDATE_RETRY_DELAY = 1500
+let updaterChecking = false
+// idle | checking | downloading | done（用于过滤超时后旧更新源的迟到事件）
+let updaterPhase = 'idle'
+
+function sendUpdaterStatus (payload) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('updater:status', payload)
+  }
+}
+
+// 更新源列表：GitHub 官方源为主，可选镜像源（config.updateMirrorUrl 或环境变量 GRM_UPDATE_MIRROR，
+// 逗号/换行分隔的 generic 源基础 URL，需托管 latest.yml 与安装包）
+function getUpdateSources () {
+  const sources = [{ provider: 'github', owner: 'uaison', repo: 'git-repo-manager', private: false }]
+  try {
+    const raw = [process.env.GRM_UPDATE_MIRROR || '', store.get('updateMirrorUrl') || ''].join(',')
+    for (const item of raw.split(/[,\n]/).map(s => s.trim()).filter(Boolean)) {
+      const url = item.replace(/\/+$/, '') + '/'
+      if (sources.some(s => s.url === url)) continue
+      sources.push({ provider: 'generic', url })
+    }
+  } catch {}
+  return sources
+}
+
+function withTimeout (promise, ms, timeoutMsg) {
+  let timer = null
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(timeoutMsg)), ms)
+  })
+  // 防止超时后原 promise 迟到 reject 触发 unhandledRejection
+  promise.catch(() => {})
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
+async function checkForUpdates (manual = false) {
   if (!autoUpdater) {
     if (manual) {
       // 非生产环境或未启用 updater
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('updater:status', {
-          status: 'not-available',
-          manualCheck: true,
-          version: app.getVersion(),
-          message: currentLanguage === 'zh'
-            ? '更新检查仅在打包后的正式版本中可用'
-            : 'Update checking is only available in packaged releases'
-        })
-      }
+      sendUpdaterStatus({
+        status: 'not-available',
+        manualCheck: true,
+        version: app.getVersion(),
+        message: currentLanguage === 'zh'
+          ? '更新检查仅在打包后的正式版本中可用'
+          : 'Update checking is only available in packaged releases'
+      })
     }
     return
   }
+  if (updaterChecking) {
+    fileLog('[updater] check already in progress, ignore')
+    return
+  }
+  updaterChecking = true
+  updaterPhase = 'checking'
   autoUpdater.manualCheck = manual
-  autoUpdater.checkForUpdates().catch(err => {
-    if (manual && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('updater:status', {
-        status: 'error',
-        message: String(err.message || err)
-      })
+  updateUpdaterMenu({ status: 'checking', percent: 0 })
+  sendUpdaterStatus({ status: 'checking', manualCheck: manual })
+
+  const sources = getUpdateSources()
+  const rounds = 2 // 首轮 + 全部失败后延迟重试 1 次
+  let lastError = null
+  let succeeded = false
+  try {
+    for (let round = 0; round < rounds && !succeeded; round++) {
+      if (round > 0) await new Promise(resolve => setTimeout(resolve, UPDATE_RETRY_DELAY))
+      for (const src of sources) {
+        const label = src.provider === 'github' ? 'github' : src.url
+        try {
+          autoUpdater.setFeedURL(src)
+          fileLog(`[updater] checking source (round ${round + 1}):`, label)
+          await withTimeout(autoUpdater.checkForUpdates(), UPDATE_CHECK_TIMEOUT, 'update check timeout')
+          succeeded = true
+          break
+        } catch (err) {
+          lastError = err
+          fileLog('[updater] source failed:', label, String((err && err.message) || err))
+        }
+      }
     }
-  })
+  } finally {
+    updaterChecking = false
+    updaterPhase = 'idle'
+  }
+
+  if (!succeeded) {
+    const message = String((lastError && lastError.message) || lastError || 'Update check failed')
+    updateUpdaterMenu({ status: 'error', percent: 0 })
+    sendUpdaterStatus({ status: 'error', message, manualCheck: manual })
+  }
 }
 
 // 手动下载更新
 ipcMain.handle('updater:download', async () => {
   if (!autoUpdater) return { ok: false, message: 'updater not available' }
   try {
+    updaterPhase = 'downloading'
     await autoUpdater.downloadUpdate()
+    updaterPhase = 'done'
     return { ok: true }
   } catch (e) {
+    updaterPhase = 'idle'
     return { ok: false, message: String(e.message || e) }
   }
 })
@@ -1162,40 +1229,43 @@ function setupUpdaterEvents () {
   if (!autoUpdater) return
 
   autoUpdater.on('checking-for-update', () => {
-    updateUpdaterMenu({ status: 'checking', percent: 0 })
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('updater:status', {
-        status: 'checking',
-        manualCheck: !!autoUpdater.manualCheck
-      })
-    }
+    // 每次检查（含多源切换）只在 checkForUpdates 入口通知一次 checking，避免状态闪烁
+    fileLog('[updater] checking-for-update event')
   })
 
   autoUpdater.on('update-available', (info) => {
+    if (!updaterChecking) return
     // 检查是否跳过此版本
     const skipVersion = store.get('skipUpdateVersion')
-    if (skipVersion === info.version && !autoUpdater.manualCheck) return
+    if (skipVersion === info.version && !autoUpdater.manualCheck) {
+      // 跳过该版本时不弹窗，但把底部栏状态从“检查中”复位
+      updateUpdaterMenu({ status: 'not-available', version: null, percent: 0 })
+      sendUpdaterStatus({
+        status: 'not-available',
+        manualCheck: false,
+        version: app.getVersion()
+      })
+      return
+    }
 
     updateUpdaterMenu({ status: 'available', version: info.version, percent: 0 })
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('updater:status', {
-        status: 'available',
-        version: info.version,
-        releaseNotes: info.releaseNotes,
-        manualCheck: !!autoUpdater.manualCheck
-      })
-    }
+    sendUpdaterStatus({
+      status: 'available',
+      version: info.version,
+      releaseNotes: info.releaseNotes,
+      manualCheck: !!autoUpdater.manualCheck
+    })
   })
 
   autoUpdater.on('update-not-available', (info) => {
+    if (!updaterChecking) return
     updateUpdaterMenu({ status: 'not-available', version: null, percent: 0 })
-    if (autoUpdater.manualCheck && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('updater:status', {
-        status: 'not-available',
-        manualCheck: true,
-        version: info.version
-      })
-    }
+    // 自动检查也通知 renderer（仅用于底部栏状态展示，不弹弹窗）
+    sendUpdaterStatus({
+      status: 'not-available',
+      manualCheck: !!autoUpdater.manualCheck,
+      version: info.version
+    })
   })
 
   autoUpdater.on('download-progress', (progress) => {
@@ -1206,26 +1276,34 @@ function setupUpdaterEvents () {
   })
 
   autoUpdater.on('update-downloaded', (info) => {
+    updaterPhase = 'done'
     updateUpdaterMenu({ status: 'downloaded', percent: 100 })
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('updater:status', {
-        status: 'downloaded',
-        version: info.version,
-        manualCheck: !!autoUpdater.manualCheck
-      })
-    }
+    sendUpdaterStatus({
+      status: 'downloaded',
+      version: info.version,
+      manualCheck: !!autoUpdater.manualCheck
+    })
   })
 
   autoUpdater.on('error', (err) => {
-    updateUpdaterMenu({ status: 'error', percent: 0 })
-    // 只有手动检查才把错误抛给 renderer（自动检查静默）
-    if (autoUpdater.manualCheck && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('updater:status', {
-        status: 'error',
-        message: String(err.message || err),
-        manualCheck: true
-      })
+    const msg = String((err && err.message) || err)
+    // 多源检查期间由 checkForUpdates 循环统一处理（可能切换备用源）
+    if (updaterChecking || updaterPhase === 'checking') {
+      fileLog('[updater] check attempt error:', msg)
+      return
     }
+    // 只转发下载阶段的错误；忽略超时源迟到的错误事件
+    if (updaterPhase !== 'downloading') {
+      fileLog('[updater] ignore stale error:', msg)
+      return
+    }
+    updaterPhase = 'idle'
+    updateUpdaterMenu({ status: 'error', percent: 0 })
+    sendUpdaterStatus({
+      status: 'error',
+      message: msg,
+      manualCheck: !!autoUpdater.manualCheck
+    })
   })
 }
 

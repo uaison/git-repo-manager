@@ -658,6 +658,15 @@ export default {
     noUpdateTitle: '当前已是最新版本',
     currentVersion: '当前版本 v{version}',
     errorTitle: '更新失败',
+    footerChecking: '正在检查更新…',
+    footerLatest: '已是最新版本 v{version}',
+    footerAvailable: '发现新版本 v{version}',
+    footerDownloading: '正在下载更新 {percent}%',
+    footerDownloaded: '更新已下载完成',
+    footerError: '检查更新失败',
+    errorHint: '请检查网络连接，可重试或前往 GitHub Releases 页面手动下载安装包。',
+    retry: '重试',
+    openDownloadPage: '手动下载',
   },
 
   // 更新后欢迎弹窗
